@@ -1,0 +1,106 @@
+export interface DkvRawRecord {
+  no: number;
+  dudi: string;
+  nama: string;
+  jk: 'L' | 'P';
+  kelas: string;
+  kota_kab: string;
+  pembimbing: string;
+  proyek: string;
+  keterangan: string;
+}
+
+export const DKV_GURU_LIST: Array<{ id: string; nama: string; nip: string }> = [
+  { id: 'GRU-DKV-01', nama: 'ABD.AZIS LABANGA', nip: '' },
+  { id: 'GRU-DKV-02', nama: 'ABDUL RAHMAN BAHSOAN', nip: '' },
+  { id: 'GRU-DKV-03', nama: 'AYUNITA TULIYABU', nip: '' },
+  { id: 'GRU-DKV-04', nama: 'FATRAH MIOLO', nip: '' },
+  { id: 'GRU-DKV-05', nama: 'IRFAN S BASRI', nip: '' },
+  { id: 'GRU-DKV-06', nama: 'NURLELA DODA', nip: '' },
+  { id: 'GRU-DKV-07', nama: 'PATRIA WUMU', nip: '' },
+  { id: 'GRU-DKV-08', nama: 'PUTRI VERONIKA', nip: '' },
+  { id: 'GRU-DKV-09', nama: 'RITA LIPUTO', nip: '' },
+  { id: 'GRU-DKV-10', nama: 'RIZAL ABDUL', nip: '' },
+  { id: 'GRU-DKV-11', nama: 'SARIFIN AHMAD', nip: '' },
+  { id: 'GRU-DKV-12', nama: 'SRI MAGDALANA MAHMUD', nip: '' },
+  { id: 'GRU-DKV-13', nama: 'SYAHRUL RAMDHAN', nip: '' },
+  { id: 'GRU-DKV-14', nama: 'WAHAB ALI', nip: '' },
+];
+
+export const DKV_RAW_RECORDS: DkvRawRecord[] = [
+  // Halaman 1 / 3 / 5 (Baris 1 - 46)
+  { no: 3, dudi: 'CAHAYA BALIHO', nama: 'FATRISIA R. RASID', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'ABD.AZIS LABANGA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 2, dudi: 'CAHAYA BALIHO', nama: 'HAFID KALENGKONGAN', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'ABD.AZIS LABANGA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 1, dudi: 'CAHAYA BALIHO', nama: 'MOHAMAD FATHIR ABDULLAH', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'ABD.AZIS LABANGA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 13, dudi: 'BEST PRINTING', nama: 'MOHAMAD FARDAN RAHMAN', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'ABDUL RAHMAN BAHSOAN', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 7, dudi: 'GALAXY GO PRODUCTION', nama: 'FEBRIYANTI H. KUBUHI', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'ABDUL RAHMAN BAHSOAN', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 6, dudi: 'GALAXY GO PRODUCTION', nama: 'FIRMAN YANTU', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'ABDUL RAHMAN BAHSOAN', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 8, dudi: 'ICA KOMPUTER', nama: 'ARYO HULALANGO', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'ABDUL RAHMAN BAHSOAN', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 9, dudi: 'ICA KOMPUTER', nama: 'NAZLA ALI', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'ABDUL RAHMAN BAHSOAN', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 11, dudi: 'PERC. RENDER', nama: 'MOH. RAVA DWI PUTRA LAHAMUTU', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'BONE BOLANGO', pembimbing: 'ABDUL RAHMAN BAHSOAN', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 10, dudi: 'PERC. RENDER', nama: 'RAHMAD ALIEF JULYANDA JUSUF', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'BONE BOLANGO', pembimbing: 'ABDUL RAHMAN BAHSOAN', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 12, dudi: 'PERC. RENDER', nama: 'SYAVIRA MUTMAINNAH AKHILI', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'BONE BOLANGO', pembimbing: 'ABDUL RAHMAN BAHSOAN', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 4, dudi: 'PERC. SULTHAN', nama: 'RENDI MUCHSIN', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'ABDUL RAHMAN BAHSOAN', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 5, dudi: 'PT. BANG DESAIN', nama: 'YAN PRASETYO HARUN', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'ABDUL RAHMAN BAHSOAN', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 15, dudi: 'OTANAHA SCREEN & PRINT', nama: 'MOH. FAHREZA ABDURAHMAN', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'LIMBOTO', pembimbing: 'AYUNITA TULIYABU', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 14, dudi: 'OTANAHA SCREEN & PRINT', nama: 'RAHMATIA AHMAD', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'AYUNITA TULIYABU', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 16, dudi: 'DUNIA BALIHO', nama: 'DWI REZKI SALSABILA SUNGE', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'FATRAH MIOLO', proyek: 'DESAIN FOTOGRAFI DAN VIDEOGRAFI', keterangan: '' },
+  { no: 17, dudi: 'GORONTALO POST/ANDALAS PRINTING', nama: 'MOH. EZRAL HULOPI', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'FATRAH MIOLO', proyek: 'DESAIN FOTOGRAFI DAN VIDEOGRAFI', keterangan: '' },
+  { no: 18, dudi: 'GORONTALO POST/ANDALAS PRINTING', nama: 'MOHAMAD MARCEL ALI', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'FATRAH MIOLO', proyek: 'DESAIN FOTOGRAFI DAN VIDEOGRAFI', keterangan: '' },
+  { no: 19, dudi: 'CV. MATAHARI PROMOSINDO', nama: 'ADRIAN BAKARI', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'LIMBOTO', pembimbing: 'IRFAN S BASRI', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 23, dudi: 'CV. MATAHARI PROMOSINDO', nama: 'AL FATHIR ADAM KONDENGIS', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'LIMBOTO', pembimbing: 'IRFAN S BASRI', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 20, dudi: 'CV. MATAHARI PROMOSINDO', nama: 'JERICO PANGKEY', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'LIMBOTO', pembimbing: 'IRFAN S BASRI', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 22, dudi: 'CV. MATAHARI PROMOSINDO', nama: 'KHUMAIRO UMAR', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'LIMBOTO', pembimbing: 'IRFAN S BASRI', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 25, dudi: 'PERC. AMANAH', nama: 'ATASYA MARJUN', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'IRFAN S BASRI', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 24, dudi: 'PERC. AMANAH', nama: 'PUTRA FIRDAUD AKUBA', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'IRFAN S BASRI', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 21, dudi: 'PT. BANG DESAIN', nama: 'MOH. DAFAWAN RAHMAN', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'LIMBOTO', pembimbing: 'IRFAN S BASRI', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: 'DO' },
+  { no: 26, dudi: 'YULIA HOTEL', nama: 'AHMAD YUDA SYAHREZA', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'IRFAN S BASRI', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 39, dudi: 'MUFIDAH', nama: 'NIKITA HARUN', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 29, dudi: 'PERC. RISUKA', nama: 'FITRIA RAMADHANI KAIRUPAN', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 27, dudi: 'PERC. RISUKA', nama: 'KASMAWATI LASENA', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 28, dudi: 'PERC. RISUKA', nama: 'REVALINA MOPANGGA', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 31, dudi: 'PERC. SULTHAN', nama: 'ALVIRA UNO', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 32, dudi: 'PERC. SULTHAN', nama: 'AMELISA H. SADUE', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 30, dudi: 'PERC. SULTHAN', nama: 'AYESHA SHAZA AL GHAZIYAH', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 33, dudi: 'PERC. SULTHAN', nama: 'MARDIANA PAKAYA', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 37, dudi: 'PT. BANG DESAIN', nama: 'ANENG RISTANTI', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 34, dudi: 'PT. BANG DESAIN', nama: 'DILAN ABDUL GANI', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 35, dudi: 'PT. BANG DESAIN', nama: 'MOH. SAFAR JIO ISA', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 36, dudi: 'PT. BANG DESAIN', nama: 'NUR ANGGRAINI ISA', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 38, dudi: 'PT. BANG DESAIN', nama: 'WAHYU FADLIAN SYAH ALI', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'NURLELA DODA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 40, dudi: 'GALAXY GO PRODUCTION', nama: 'SAMIRA AHMAD', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'PATRIA WUMU', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 42, dudi: 'PERC. RISUKA', nama: 'FAJRAN RAHIM', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'PATRIA WUMU', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 43, dudi: 'PERC. RISUKA', nama: 'NOVRI ALDY ISMAIL', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'PATRIA WUMU', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 41, dudi: 'PERC. RISUKA', nama: 'SEPTIAN LEONARD KAAWOAN', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'PATRIA WUMU', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 44, dudi: 'PERC. SULTHAN', nama: 'FARELNSYAH KALAKA', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'PATRIA WUMU', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 46, dudi: 'PERC. SULTHAN', nama: 'MOHAMAD ALIF DJALILU', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'PATRIA WUMU', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 45, dudi: 'PERC. SULTHAN', nama: 'MUHAMAD RAFLY ARDIANSYAH YAHYA', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'PATRIA WUMU', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+
+  // Halaman 2 / 4 / 6 (Baris 47 - 72)
+  { no: 50, dudi: 'MAZTER DIGITAL PRINT & ADVERTISING', nama: 'FATHIAH PUTRI WARTABONE', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'PUTRI VERONIKA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 49, dudi: 'MAZTER DIGITAL PRINT & ADVERTISING', nama: 'NUR ALYSQIA ZAKARIA', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'PUTRI VERONIKA', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 48, dudi: 'MAZTER DIGITAL PRINT & ADVERTISING', nama: 'REVAN ARNOLD', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'PUTRI VERONIKA', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 47, dudi: 'MAZTER DIGITAL PRINT & ADVERTISING', nama: 'RIVAY HUSAIN', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'PUTRI VERONIKA', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 52, dudi: 'OTANAHA SCREEN & PRINT', nama: 'AHMAD MUBAROK ASSALAM MONOARFA', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'RITA LIPUTO', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 53, dudi: 'OTANAHA SCREEN & PRINT', nama: 'MICHAIL U DATAU', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'RITA LIPUTO', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 51, dudi: 'TVRI', nama: 'MUHAMMAD IKSAN LAGARUTU', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'RITA LIPUTO', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 54, dudi: 'MAKUTA CREATIV', nama: 'NUR ALYA PUTRI NASILA', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'RIZAL ABDUL', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 55, dudi: 'MAKUTA CREATIV', nama: 'SITI NURHALIZAH ISLAMIAH YASIN', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'RIZAL ABDUL', proyek: 'DESAIN DAN PRODUKSI PRODUK', keterangan: '' },
+  { no: 57, dudi: 'PERC. RAIHKOM', nama: 'AKMAL AHMAD', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'SARIFIN AHMAD', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 56, dudi: 'PERC. RAIHKOM', nama: 'MOH. SYAFAR HUSAIN', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'SARIFIN AHMAD', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 61, dudi: 'RRI', nama: 'ABD. GANI POIYO', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'SARIFIN AHMAD', proyek: 'DESAIN DAN PRODUKSI SABLON BAJU', keterangan: '' },
+  { no: 60, dudi: 'RRI', nama: 'MOHAMAD FITRA YUNUS', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'SARIFIN AHMAD', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 59, dudi: 'TVRI', nama: 'AIRA AURELIA PRANANDA', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'SARIFIN AHMAD', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 58, dudi: 'TVRI', nama: 'DESTI UTULI', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'SARIFIN AHMAD', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 62, dudi: 'BEST PRINTING', nama: 'FIKRI YANTO MALANUA', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'SRI MAGDALANA MAHMUD', proyek: 'DESAIN DAN PRODUKSI SABLON BAJU', keterangan: '' },
+  { no: 64, dudi: 'BEST PRINTING', nama: 'FIRAWATY IDRUS', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'SRI MAGDALANA MAHMUD', proyek: 'DESAIN DAN PRODUKSI SABLON BAJU', keterangan: '' },
+  { no: 63, dudi: 'BEST PRINTING', nama: 'HAMRAIN LANTI', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'SRI MAGDALANA MAHMUD', proyek: 'DESAIN DAN PRODUKSI SABLON BAJU', keterangan: '' },
+  { no: 65, dudi: 'BEST PRINTING', nama: 'PINDRI HULOPI', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'SRI MAGDALANA MAHMUD', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 66, dudi: 'PERC. AMANAH', nama: 'AFGAN APUADJI', jk: 'L', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'SYAHRUL RAMDHAN', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 67, dudi: 'PERC. AMANAH', nama: 'JENAB FADILA JAFAR', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'SYAHRUL RAMDHAN', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 68, dudi: 'SAS.ID', nama: 'SITI MAGFIRA HARMAIN', jk: 'P', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'SYAHRUL RAMDHAN', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 71, dudi: 'PERCETAKAN 72', nama: 'MIFATUNNISA ADAM', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'WAHAB ALI', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 70, dudi: 'PERCETAKAN 72', nama: 'MOH. ARSYAD RIFAI MADIKO', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'WAHAB ALI', proyek: 'DESAIN DAN PRODUKSI BALIHO', keterangan: '' },
+  { no: 69, dudi: 'PERCETAKAN 72', nama: 'MUHAMMAD ZULKIFLI OLII', jk: 'L', kelas: 'XII DKV 2', kota_kab: 'KOTA', pembimbing: 'WAHAB ALI', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+  { no: 72, dudi: 'PERCETAKAN 72', nama: 'WIRTA LASADIDO', jk: 'P', kelas: 'XII DKV 1', kota_kab: 'KOTA', pembimbing: 'WAHAB ALI', proyek: 'DESAIN DAN PRODUKSI ADVERTISING', keterangan: '' },
+];

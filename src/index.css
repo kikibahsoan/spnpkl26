@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-doc: 'Times New Roman', Times, Georgia, serif;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Official A4 Document Preview & Print Styling */
+.doc-sheet {
+  font-family: var(--font-doc);
+  font-size: 12pt;
+  line-height: 1.38;
+  color: #000000;
+  background: #ffffff;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 16mm 18mm 18mm 20mm;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+}
+
+.doc-sheet table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.doc-sheet .doc-table th,
+.doc-sheet .doc-table td {
+  border: 1px solid #000000;
+  padding: 5px 8px;
+  vertical-align: top;
+}
+
+.doc-sheet .doc-table th {
+  text-align: center;
+  font-weight: 700;
+}
+
+.doc-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.doc-watermark span {
+  font-family: var(--font-sans);
+  font-size: 86pt;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: rgba(220, 38, 38, 0.14);
+  transform: rotate(-34deg);
+  border: 6px solid rgba(220, 38, 38, 0.14);
+  padding: 8px 32px;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-container {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .doc-sheet {
+    width: 210mm !important;
+    min-height: 296mm !important;
+    margin: 0 !important;
+    padding: 15mm 18mm 16mm 20mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .doc-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}

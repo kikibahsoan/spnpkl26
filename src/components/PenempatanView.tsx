@@ -1,0 +1,754 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Building2,
+  Calendar,
+  Database,
+  Layers,
+  List,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
+import { AuthSession, FullAppData, Penempatan } from '../types/pkl';
+import { callApi } from '../services/api';
+import { syncDkvDataToBackend } from '../services/syncDkv';
+import { formatTanggalID } from '../utils/grading';
+import { ConfirmDialog } from './FeedbackUI';
+
+interface PenempatanViewProps {
+  data: FullAppData;
+  session: AuthSession;
+  selectedProgram: string;
+  onDataUpdated: (next: FullAppData) => void;
+  onNotify: (type: 'success' | 'error' | 'info', text: string) => void;
+}
+
+export const PenempatanView: React.FC<PenempatanViewProps> = ({
+  data,
+  session,
+  selectedProgram,
+  onDataUpdated,
+  onNotify,
+}) => {
+  const isAdmin = session.user.peran === 'admin';
+  const [viewMode, setViewMode] = useState<'table' | 'grouped'>('table');
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [syncDkvMsg, setSyncDkvMsg] = useState('');
+
+  // Single modal
+  const [modalPen, setModalPen] = useState<Partial<Penempatan> | null>(null);
+  // Batch modal
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchSiswaIds, setBatchSiswaIds] = useState<string[]>([]);
+  const [batchDudikaId, setBatchDudikaId] = useState('');
+  const [batchGuruId, setBatchGuruId] = useState('');
+  const [batchMulai, setBatchMulai] = useState('2026-07-13');
+  const [batchSelesai, setBatchSelesai] = useState('2026-12-04');
+
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const enriched = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return data.penempatans
+      .map((p) => {
+        const siswa = data.siswas.find((s) => s.id === p.siswa_id);
+        const dudika = data.dudikas.find((d) => d.id === p.dudika_id);
+        const guru = data.gurus.find((g) => g.id === p.guru_id);
+        return { p, siswa, dudika, guru };
+      })
+      .filter(({ p, siswa, dudika, guru }) => {
+        if (!siswa) return false;
+        if (selectedProgram && siswa.program_kode !== selectedProgram) return false;
+        if (!q) return true;
+        return (
+          siswa.nama.toLowerCase().includes(q) ||
+          siswa.kelas.toLowerCase().includes(q) ||
+          (dudika?.nama_tempat.toLowerCase().includes(q) ?? false) ||
+          (guru?.nama.toLowerCase().includes(q) ?? false) ||
+          (p.proyek?.toLowerCase().includes(q) ?? false) ||
+          (p.kota_kab?.toLowerCase().includes(q) ?? false)
+        );
+      });
+  }, [data, selectedProgram, search]);
+
+  const unplacedSiswas = useMemo(() => {
+    const placed = new Set(
+      data.penempatans
+        .filter(
+          (p) =>
+            p.tahun_ajaran === data.setting.tahun_ajaran &&
+            p.semester === data.setting.semester
+        )
+        .map((p) => p.siswa_id)
+    );
+    return data.siswas.filter(
+      (s) =>
+        s.aktif &&
+        !placed.has(s.id) &&
+        (!selectedProgram || s.program_kode === selectedProgram)
+    );
+  }, [data, selectedProgram]);
+
+  const groupedByDudika = useMemo(() => {
+    const map = new Map<
+      string,
+      { dudikaName: string; alamat: string; instruktur: string; items: typeof enriched }
+    >();
+    enriched.forEach((row) => {
+      const key = row.p.dudika_id || 'NONE';
+      if (!map.has(key)) {
+        map.set(key, {
+          dudikaName: row.dudika?.nama_tempat || 'Belum Ditentukan',
+          alamat: row.dudika?.alamat || '',
+          instruktur: row.dudika?.instruktur_nama || '—',
+          items: [],
+        });
+      }
+      map.get(key)!.items.push(row);
+    });
+    return Array.from(map.entries());
+  }, [enriched]);
+
+  const handleSaveSingle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!modalPen) return;
+    if (modalPen.tgl_mulai && modalPen.tgl_selesai && modalPen.tgl_selesai < modalPen.tgl_mulai) {
+      onNotify('error', 'Tanggal selesai tidak boleh sebelum tanggal mulai.');
+      return;
+    }
+    setBusy(true);
+    const res = await callApi<FullAppData>(
+      'savePenempatan',
+      modalPen as Record<string, unknown>,
+      session.token
+    );
+    setBusy(false);
+    if (!res.ok || !res.data) {
+      onNotify('error', res.message || 'Gagal menyimpan penempatan.');
+      return;
+    }
+    onDataUpdated(res.data);
+    setModalPen(null);
+    onNotify('success', res.message || 'Penempatan tersimpan.');
+  };
+
+  const handleSaveBatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (batchSiswaIds.length === 0) {
+      onNotify('error', 'Pilih minimal 1 siswa untuk penempatan massal.');
+      return;
+    }
+    if (!batchDudikaId) {
+      onNotify('error', 'Pilih tempat PKL (DUDIKA).');
+      return;
+    }
+    if (batchSelesai < batchMulai) {
+      onNotify('error', 'Tanggal selesai tidak boleh sebelum tanggal mulai.');
+      return;
+    }
+    setBusy(true);
+    const res = await callApi<FullAppData>(
+      'batchPenempatan',
+      {
+        siswa_ids: batchSiswaIds,
+        dudika_id: batchDudikaId,
+        guru_id: batchGuruId,
+        tgl_mulai: batchMulai,
+        tgl_selesai: batchSelesai,
+      },
+      session.token
+    );
+    setBusy(false);
+    if (!res.ok || !res.data) {
+      onNotify('error', res.message || 'Gagal melakukan penempatan massal.');
+      return;
+    }
+    onDataUpdated(res.data);
+    setBatchOpen(false);
+    setBatchSiswaIds([]);
+    onNotify('success', res.message || 'Penempatan massal selesai.');
+  };
+
+  const handleDelete = async (id: string) => {
+    setBusy(true);
+    const res = await callApi<FullAppData>('deletePenempatan', { id }, session.token);
+    setBusy(false);
+    if (!res.ok || !res.data) {
+      onNotify('error', res.message || 'Gagal menghapus penempatan.');
+      return;
+    }
+    onDataUpdated(res.data);
+    onNotify('success', 'Penempatan dihapus.');
+  };
+
+  const dkvPlacedCount = data.penempatans.filter((p) => {
+    const s = data.siswas.find((x) => x.id === p.siswa_id);
+    return s?.program_kode === 'DKV';
+  }).length;
+
+  const handleSyncDkv = async () => {
+    setBusy(true);
+    setSyncDkvMsg('Menyinkronkan penempatan DKV...');
+    const res = await syncDkvDataToBackend(data, session.token, (m) => setSyncDkvMsg(m));
+    setBusy(false);
+    setSyncDkvMsg('');
+    if (!res.ok) {
+      onNotify('error', res.message);
+      return;
+    }
+    if (res.data) onDataUpdated(res.data);
+    onNotify('success', res.message);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Penempatan PKL</h1>
+          <p className="text-sm text-slate-600 mt-1">
+            Atur penempatan peserta didik ke DUDIKA dan guru pembimbing · Periode{' '}
+            {data.setting.tahun_ajaran} ({data.setting.semester}) ·{' '}
+            <span className="font-mono tabular-nums">{unplacedSiswas.length}</span> siswa belum
+            ditempatkan.
+          </p>
+        </div>
+
+        {isAdmin && (
+          <div className="flex flex-wrap items-center gap-2">
+            {dkvPlacedCount < 72 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleSyncDkv}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0F4C81] bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg whitespace-nowrap disabled:opacity-60"
+              >
+                {syncDkvMsg ? <Loader2 className="w-4 h-4 animate-spin" /> : <Database className="w-4 h-4" />}
+                <span>{syncDkvMsg ? 'Menyinkronkan...' : 'Sinkronkan 72 Data DKV'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setBatchDudikaId(data.dudikas[0]?.id || '');
+                setBatchGuruId(data.gurus[0]?.id || '');
+                setBatchSiswaIds([]);
+                setBatchOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap"
+            >
+              <Users className="w-4 h-4 text-[#0F4C81]" />
+              <span>Penempatan Massal</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setModalPen({
+                  siswa_id: unplacedSiswas[0]?.id || '',
+                  dudika_id: data.dudikas[0]?.id || '',
+                  guru_id: data.gurus[0]?.id || '',
+                  tgl_mulai: '2026-07-13',
+                  tgl_selesai: '2026-12-04',
+                  tahun_ajaran: data.setting.tahun_ajaran,
+                  semester: data.setting.semester,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] rounded-lg whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tambah Penempatan</span>
+            </button>
+          </div>
+        )}
+      </div>
+      {syncDkvMsg && (
+        <div className="px-4 py-2.5 bg-blue-50 border border-blue-200 rounded-lg text-xs text-[#0F4C81] font-medium flex items-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+          <span>{syncDkvMsg}</span>
+        </div>
+      )}
+
+      {/* Toolbar: Search + View Mode Switch */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari siswa, DUDIKA, atau guru pembimbing..."
+            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/25"
+          />
+        </div>
+
+        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+          <button
+            type="button"
+            onClick={() => setViewMode('table')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              viewMode === 'table'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <List className="w-3.5 h-3.5" />
+            <span>Daftar Tabel</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('grouped')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              viewMode === 'grouped'
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>Kelompok per DUDIKA</span>
+          </button>
+        </div>
+      </div>
+
+      {/* TABLE VIEW */}
+      {viewMode === 'table' && (
+        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <tr>
+                  <th className="px-4 py-3">Peserta Didik</th>
+                  <th className="px-4 py-3">Tempat PKL (DUDIKA)</th>
+                  <th className="px-4 py-3">Guru Pembimbing</th>
+                  <th className="px-4 py-3">Proyek / Wilayah</th>
+                  <th className="px-4 py-3">Tanggal PKL</th>
+                  {isAdmin && <th className="px-4 py-3 text-right">Aksi</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {enriched.length === 0 ? (
+                  <tr>
+                    <td colSpan={isAdmin ? 6 : 5} className="px-4 py-10 text-center text-slate-500">
+                      Belum ada data penempatan PKL.
+                    </td>
+                  </tr>
+                ) : (
+                  enriched.map(({ p, siswa, dudika, guru }) => (
+                    <tr key={p.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-slate-900">
+                          {siswa?.nama}
+                          {siswa?.jenis_kelamin && (
+                            <span className="ml-1.5 text-xs font-mono text-slate-500">
+                              ({siswa.jenis_kelamin})
+                            </span>
+                          )}
+                          {p.keterangan_status && (
+                            <span className="ml-1.5 text-xs font-semibold text-red-700">
+                              · {p.keterangan_status}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-slate-500 font-mono tabular-nums">
+                          {siswa?.nisn} · {siswa?.kelas}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="text-slate-900">{dudika?.nama_tempat || '—'}</div>
+                        <div className="text-xs text-slate-500">
+                          Instruktur: {dudika?.instruktur_nama || '—'}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-800">
+                        {guru ? (
+                          guru.nama
+                        ) : (
+                          <span className="text-amber-700 text-xs font-medium">
+                            Belum ada guru pembimbing
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="text-xs text-slate-800">{p.proyek || '—'}</div>
+                        {p.kota_kab && (
+                          <div className="text-[11px] text-slate-500">{p.kota_kab}</div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-700 tabular-nums whitespace-nowrap">
+                        {p.tgl_mulai && p.tgl_selesai ? (
+                          <span>
+                            {formatTanggalID(p.tgl_mulai)} s.d. {formatTanggalID(p.tgl_selesai)}
+                          </span>
+                        ) : (
+                          <span className="text-amber-700 font-medium">Tanggal belum diisi</span>
+                        )}
+                      </td>
+                      {isAdmin && (
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setModalPen({ ...p })}
+                              className="p-1.5 text-slate-600 hover:text-[#0F4C81] hover:bg-sky-50 rounded-md"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(p.id)}
+                              className="p-1.5 text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-md"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* GROUPED BY DUDIKA VIEW */}
+      {viewMode === 'grouped' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {groupedByDudika.map(([key, group]) => (
+            <section
+              key={key}
+              className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col"
+            >
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-[#0F4C81] shrink-0" />
+                    <span>{group.dudikaName}</span>
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Instruktur: {group.instruktur} · {group.alamat}
+                  </p>
+                </div>
+                <span className="text-xs font-mono tabular-nums font-semibold text-slate-700">
+                  {group.items.length} siswa
+                </span>
+              </div>
+
+              <ul className="mt-3 divide-y divide-slate-100 text-sm">
+                {group.items.map(({ p, siswa, guru }) => (
+                  <li key={p.id} className="py-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium text-slate-900 truncate">{siswa?.nama}</p>
+                      <p className="text-xs text-slate-500 truncate">
+                        {siswa?.kelas} · Pembimbing: {guru?.nama || 'Belum ditentukan'}
+                      </p>
+                    </div>
+                    <div className="text-[11px] text-slate-500 font-mono tabular-nums whitespace-nowrap flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />
+                      <span>{p.tgl_mulai}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {/* SINGLE PLACEMENT MODAL */}
+      {modalPen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveSingle}
+            className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">
+                {modalPen.id ? 'Ubah Penempatan PKL' : 'Tambah Penempatan PKL'}
+              </h3>
+              <button type="button" onClick={() => setModalPen(null)} className="text-slate-400">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Peserta Didik</label>
+              <select
+                required
+                disabled={Boolean(modalPen.id)}
+                value={modalPen.siswa_id || ''}
+                onChange={(e) => setModalPen({ ...modalPen, siswa_id: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-100"
+              >
+                <option value="">-- Pilih Siswa --</option>
+                {(modalPen.id ? data.siswas : unplacedSiswas).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.nama} ({s.kelas})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Tempat PKL (DUDIKA)
+              </label>
+              <select
+                required
+                value={modalPen.dudika_id || ''}
+                onChange={(e) => setModalPen({ ...modalPen, dudika_id: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="">-- Pilih DUDIKA --</option>
+                {data.dudikas
+                  .filter((d) => d.aktif !== false)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.nama_tempat} ({d.instruktur_nama})
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Guru Pembimbing
+              </label>
+              <select
+                required
+                value={modalPen.guru_id || ''}
+                onChange={(e) => setModalPen({ ...modalPen, guru_id: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="">-- Pilih Guru Pembimbing --</option>
+                {data.gurus
+                  .filter((g) => g.aktif !== false)
+                  .map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.nama} ({g.program_kode})
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tanggal Mulai
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={modalPen.tgl_mulai || ''}
+                  onChange={(e) => setModalPen({ ...modalPen, tgl_mulai: e.target.value })}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tanggal Selesai
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={modalPen.tgl_selesai || ''}
+                  onChange={(e) => setModalPen({ ...modalPen, tgl_selesai: e.target.value })}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setModalPen(null)}
+                className="px-4 py-2 text-sm text-slate-700 border border-slate-300 rounded-lg"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#0F4C81] rounded-lg"
+              >
+                Simpan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* BATCH PLACEMENT MODAL */}
+      {batchOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveBatch}
+            className="bg-white border border-slate-200 rounded-xl max-w-xl w-full p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">Penempatan Massal Peserta PKL</h3>
+              <button type="button" onClick={() => setBatchOpen(false)} className="text-slate-400">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tempat PKL (DUDIKA)
+                </label>
+                <select
+                  required
+                  value={batchDudikaId}
+                  onChange={(e) => setBatchDudikaId(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="">-- Pilih DUDIKA --</option>
+                  {data.dudikas
+                    .filter((d) => d.aktif !== false)
+                    .map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.nama_tempat}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Guru Pembimbing
+                </label>
+                <select
+                  required
+                  value={batchGuruId}
+                  onChange={(e) => setBatchGuruId(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="">-- Pilih Guru --</option>
+                  {data.gurus
+                    .filter((g) => g.aktif !== false)
+                    .map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.nama} ({g.program_kode})
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tanggal Mulai
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={batchMulai}
+                  onChange={(e) => setBatchMulai(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tanggal Selesai
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={batchSelesai}
+                  onChange={(e) => setBatchSelesai(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto border border-slate-200 rounded-lg p-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold text-slate-700">
+                  Pilih Siswa Belum Ditempatkan ({batchSiswaIds.length} dipilih)
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBatchSiswaIds(
+                      batchSiswaIds.length === unplacedSiswas.length
+                        ? []
+                        : unplacedSiswas.map((s) => s.id)
+                    )
+                  }
+                  className="text-xs font-medium text-[#0F4C81] hover:underline"
+                >
+                  {batchSiswaIds.length === unplacedSiswas.length ? 'Batal Semua' : 'Pilih Semua'}
+                </button>
+              </div>
+              {unplacedSiswas.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4 text-center">
+                  Semua siswa aktif pada cakupan ini sudah memiliki penempatan.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {unplacedSiswas.map((s) => {
+                    const checked = batchSiswaIds.includes(s.id);
+                    return (
+                      <label
+                        key={s.id}
+                        className="flex items-center gap-2.5 p-2 rounded-md hover:bg-slate-50 cursor-pointer text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setBatchSiswaIds((prev) =>
+                              checked ? prev.filter((x) => x !== s.id) : [...prev, s.id]
+                            )
+                          }
+                          className="rounded border-slate-300 text-[#0F4C81]"
+                        />
+                        <span className="font-medium text-slate-900">{s.nama}</span>
+                        <span className="text-xs text-slate-500 font-mono">
+                          {s.kelas} · {s.nisn}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setBatchOpen(false)}
+                className="px-4 py-2 text-sm text-slate-700 border border-slate-300 rounded-lg"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={busy || batchSiswaIds.length === 0}
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#0F4C81] rounded-lg disabled:opacity-50"
+              >
+                Tempatkan {batchSiswaIds.length} Siswa
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteId)}
+        title="Hapus Penempatan PKL"
+        message="Yakin ingin menghapus penempatan ini? Penempatan yang sudah memiliki nilai PKL tidak dapat dihapus."
+        danger
+        confirmLabel="Hapus"
+        onCancel={() => setConfirmDeleteId(null)}
+        onConfirm={async () => {
+          const id = confirmDeleteId;
+          setConfirmDeleteId(null);
+          if (id) await handleDelete(id);
+        }}
+      />
+    </div>
+  );
+};

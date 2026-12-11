@@ -1,11 +1,25 @@
-<div align="center">
+# Sistem Pengelolaan PKL — SMK Negeri 2 Gorontalo
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Aplikasi web pengelolaan Praktik Kerja Lapangan (PKL) SMK Negeri 2 Gorontalo yang terhubung secara realtime ke Google Spreadsheet melalui Google Apps Script Web App.
 
-  <h1>Built with AI Studio</h2>
+## Cara Deploy ke GitHub Pages
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+1. **Push seluruh kode** proyek ini ke repository GitHub Anda (branch `main` atau `master`).
+2. Di halaman repository GitHub, buka menu **Settings → Pages**.
+3. Pada bagian **Build and deployment → Source**, pilih **GitHub Actions**.
+4. Workflow `.github/workflows/deploy.yml` akan berjalan otomatis setiap kali Anda melakukan `git push` (atau bisa dijalankan manual lewat tab **Actions → Deploy ke GitHub Pages → Run workflow**).
+5. Setelah selesai, tautan web publik Anda (`https://<username>.github.io/<nama-repo>/`) akan tampil di halaman **Settings → Pages** dan langsung terhubung otomatis ke Google Spreadsheet sekolah.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Pengembangan Lokal
 
-</div>
+```bash
+npm install
+npm run dev
+```
+
+Untuk memeriksa build produksi secara lokal:
+
+```bash
+npm run build
+npm run preview
+```

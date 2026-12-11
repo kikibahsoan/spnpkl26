@@ -1,0 +1,6 @@
+{
+  "name": "Sistem Pengelolaan PKL — SMK Negeri 2 Gorontalo",
+  "description": "Aplikasi pengelolaan Praktik Kerja Lapangan (PKL) SMK Negeri 2 Gorontalo untuk 6 program keahlian dengan penilaian DUDIKA (A), Observasi (B), Presentasi (C), rekap otomatis 60/20/20, cetak 4 dokumen resmi A4, dan integrasi Google Spreadsheet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
