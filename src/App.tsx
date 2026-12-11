@@ -48,12 +48,19 @@ export default function App() {
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw) as AuthSession;
-      if (new Date(parsed.expires_at).getTime() > Date.now()) {
+      if (
+        parsed &&
+        typeof parsed.token === 'string' &&
+        parsed.user &&
+        typeof parsed.user.peran === 'string' &&
+        new Date(parsed.expires_at).getTime() > Date.now()
+      ) {
         return parsed;
       }
       setStoredSessionRaw(null);
       return null;
     } catch {
+      setStoredSessionRaw(null);
       return null;
     }
   });

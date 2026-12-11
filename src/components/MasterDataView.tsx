@@ -97,9 +97,9 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
       if (filterKelas && s.kelas !== filterKelas) return false;
       if (!q) return true;
       return (
-        s.nama.toLowerCase().includes(q) ||
-        s.nisn.includes(q) ||
-        s.kelas.toLowerCase().includes(q)
+        String(s.nama || '').toLowerCase().includes(q) ||
+        String(s.nisn || '').includes(q) ||
+        String(s.kelas || '').toLowerCase().includes(q)
       );
     });
   }, [data.siswas, selectedProgram, filterKelas, search]);
@@ -109,7 +109,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     return data.gurus.filter((g) => {
       if (selectedProgram && g.program_kode !== selectedProgram) return false;
       if (!q) return true;
-      return g.nama.toLowerCase().includes(q) || g.nip.includes(q);
+      return String(g.nama || '').toLowerCase().includes(q) || String(g.nip || '').includes(q);
     });
   }, [data.gurus, selectedProgram, search]);
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-const BASE = import.meta.env.BASE_URL || './';
+const BASE = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || './';
 
 export const OFFICIAL_LOGO_SEKOLAH = `${BASE}assets/aistudio/logo_new_smk2_5b44968e.png`;
 export const OFFICIAL_LOGO_PROVINSI = `${BASE}assets/aistudio/PROV_GORONTALO_PNG_08adbe2b.png`;

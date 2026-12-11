@@ -63,11 +63,11 @@ export const RekapNilaiView: React.FC<RekapNilaiViewProps> = ({
         }
         if (!q) return true;
         return (
-          siswa.nama.toLowerCase().includes(q) ||
-          siswa.nisn.includes(q) ||
-          siswa.kelas.toLowerCase().includes(q) ||
-          (dudika?.nama_tempat.toLowerCase().includes(q) ?? false) ||
-          (guru?.nama.toLowerCase().includes(q) ?? false)
+          String(siswa.nama || '').toLowerCase().includes(q) ||
+          String(siswa.nisn || '').includes(q) ||
+          String(siswa.kelas || '').toLowerCase().includes(q) ||
+          String(dudika?.nama_tempat || '').toLowerCase().includes(q) ||
+          String(guru?.nama || '').toLowerCase().includes(q)
         );
       });
 

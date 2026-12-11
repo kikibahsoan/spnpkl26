@@ -54,21 +54,163 @@ function normalizeTanggalCetak(raw: unknown): string {
   if (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+/i.test(str) || /^\d{4}-\d{2}-\d{2}T/.test(str)) {
     const dt = new Date(str);
     if (!Number.isNaN(dt.getTime())) {
-      return `${BULAN_ID[dt.getMonth()]} ${dt.getFullYear()}`;
+      const wita = new Date(dt.getTime() + 8 * 60 * 60 * 1000);
+      return `${BULAN_ID[wita.getUTCMonth()]} ${wita.getUTCFullYear()}`;
     }
   }
   return str;
 }
 
+function toStr(v: unknown): string {
+  if (v === null || v === undefined) return '';
+  return String(v);
+}
+
+function toBool(v: unknown, defaultVal = true): boolean {
+  if (v === '' || v === null || v === undefined) return defaultVal;
+  if (typeof v === 'boolean') return v;
+  return String(v).trim().toUpperCase() === 'TRUE';
+}
+
+function normalizeNisn(v: unknown): string {
+  const s = toStr(v).trim();
+  // Google Sheets menghilangkan nol di depan pada NISN 10 digit seperti 0085200001 -> 85200001
+  if (/^\d{8,9}$/.test(s)) return s.padStart(10, '0');
+  return s;
+}
+
+function normalizeIsoDateToYmd(v: unknown): string {
+  const s = toStr(v).trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s) || /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+/i.test(s)) {
+    const dt = new Date(s);
+    if (!Number.isNaN(dt.getTime())) {
+      // Geser ke WITA (UTC+8, Gorontalo) agar tanggal tidak mundur 1 hari
+      const wita = new Date(dt.getTime() + 8 * 60 * 60 * 1000);
+      const y = wita.getUTCFullYear();
+      const m = String(wita.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(wita.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+  }
+  return s;
+}
+
 function normalizeServerData<T>(data: T): T {
   if (!data || typeof data !== 'object') return data;
   const obj = data as Record<string, unknown>;
+
   if (obj.setting && typeof obj.setting === 'object') {
     const setting = obj.setting as Record<string, unknown>;
     if ('tanggal_cetak' in setting) {
       setting.tanggal_cetak = normalizeTanggalCetak(setting.tanggal_cetak);
     }
   }
+
+  if (Array.isArray(obj.guruList)) {
+    obj.guruList = obj.guruList.map((g: Record<string, unknown>) => ({
+      ...g,
+      id: toStr(g.id),
+      nama: toStr(g.nama),
+      program_kode: toStr(g.program_kode),
+    }));
+  }
+
+  if (Array.isArray(obj.siswas)) {
+    obj.siswas = obj.siswas.map((s: Record<string, unknown>) => ({
+      ...s,
+      id: toStr(s.id),
+      nisn: normalizeNisn(s.nisn),
+      nama: toStr(s.nama),
+      kelas: toStr(s.kelas),
+      program_kode: toStr(s.program_kode),
+      tahun_ajaran: toStr(s.tahun_ajaran),
+      jenis_kelamin: toStr(s.jenis_kelamin),
+      aktif: toBool(s.aktif, true),
+    }));
+  }
+
+  if (Array.isArray(obj.gurus)) {
+    obj.gurus = obj.gurus.map((g: Record<string, unknown>) => ({
+      ...g,
+      id: toStr(g.id),
+      nama: toStr(g.nama),
+      nip: toStr(g.nip),
+      program_kode: toStr(g.program_kode),
+      aktif: toBool(g.aktif, true),
+      wajib_ganti: toBool(g.wajib_ganti, false),
+    }));
+  }
+
+  if (Array.isArray(obj.dudikas)) {
+    obj.dudikas = obj.dudikas.map((d: Record<string, unknown>) => ({
+      ...d,
+      id: toStr(d.id),
+      nama_tempat: toStr(d.nama_tempat),
+      alamat: toStr(d.alamat),
+      bidang_usaha: toStr(d.bidang_usaha),
+      instruktur_nama: toStr(d.instruktur_nama),
+      instruktur_jabatan: toStr(d.instruktur_jabatan),
+      instruktur_telp: toStr(d.instruktur_telp),
+      aktif: toBool(d.aktif, true),
+    }));
+  }
+
+  if (Array.isArray(obj.programs)) {
+    obj.programs = obj.programs.map((p: Record<string, unknown>) => ({
+      ...p,
+      kode: toStr(p.kode),
+      nama: toStr(p.nama),
+      nama_dicetak: toStr(p.nama_dicetak),
+      kaprog_nama: toStr(p.kaprog_nama),
+      kaprog_nip: toStr(p.kaprog_nip),
+      aktif: toBool(p.aktif, true),
+    }));
+  }
+
+  if (Array.isArray(obj.penempatans)) {
+    obj.penempatans = obj.penempatans.map((p: Record<string, unknown>) => ({
+      ...p,
+      id: toStr(p.id),
+      siswa_id: toStr(p.siswa_id),
+      dudika_id: toStr(p.dudika_id),
+      guru_id: toStr(p.guru_id),
+      tgl_mulai: normalizeIsoDateToYmd(p.tgl_mulai),
+      tgl_selesai: normalizeIsoDateToYmd(p.tgl_selesai),
+      tahun_ajaran: toStr(p.tahun_ajaran),
+      semester: toStr(p.semester),
+      kota_kab: toStr(p.kota_kab),
+      proyek: toStr(p.proyek),
+      keterangan_status: toStr(p.keterangan_status),
+    }));
+  }
+
+  if (Array.isArray(obj.users)) {
+    obj.users = obj.users.map((u: Record<string, unknown>) => ({
+      ...u,
+      id: toStr(u.id),
+      username: toStr(u.username),
+      nama: toStr(u.nama),
+      peran: toStr(u.peran),
+      program_kode: toStr(u.program_kode),
+      nip: toStr(u.nip),
+      aktif: toBool(u.aktif, true),
+    }));
+  }
+
+  if (Array.isArray(obj.logs)) {
+    obj.logs = obj.logs.map((l: Record<string, unknown>) => ({
+      ...l,
+      id: toStr(l.id),
+      waktu: toStr(l.waktu),
+      user: toStr(l.user),
+      aksi: toStr(l.aksi),
+      target: toStr(l.target),
+      keterangan: toStr(l.keterangan),
+    }));
+  }
+
   return data;
 }
 
