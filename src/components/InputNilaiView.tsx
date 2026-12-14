@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  Eye,
   FileSpreadsheet,
   FileText,
   Lock,
@@ -14,6 +15,7 @@ import { AuthSession, FullAppData, NavSection, NilaiAB, NilaiC } from '../types/
 import { callApi } from '../services/api';
 import {
   calcRataNilai,
+  computeRekap,
   DEFAULT_ELEMEN_A,
   DEFAULT_ELEMEN_B,
   DEFAULT_ELEMEN_C,
@@ -67,6 +69,149 @@ const EMPTY_DRAFT: FormDraft = {
   keterangan: '',
 };
 
+function buildDraftFromRecord(record: NilaiAB | NilaiC | null): FormDraft {
+  if (!record) return EMPTY_DRAFT;
+  const recAB = record as NilaiAB;
+  return {
+    skor_1: record.skor_1 !== null && record.skor_1 !== undefined ? String(record.skor_1) : '',
+    skor_2: record.skor_2 !== null && record.skor_2 !== undefined ? String(record.skor_2) : '',
+    skor_3: record.skor_3 !== null && record.skor_3 !== undefined ? String(record.skor_3) : '',
+    skor_4: record.skor_4 !== null && record.skor_4 !== undefined ? String(record.skor_4) : '',
+    desk_1: record.desk_1 || '',
+    desk_2: record.desk_2 || '',
+    desk_3: record.desk_3 || '',
+    desk_4: record.desk_4 || '',
+    manualDesk: [
+      Boolean(record.desk_1),
+      Boolean(record.desk_2),
+      Boolean(record.desk_3),
+      Boolean(record.desk_4),
+    ],
+    sakit: String(recAB.sakit ?? 0),
+    ijin: String(recAB.ijin ?? 0),
+    alpa: String(recAB.alpa ?? 0),
+    keterangan: recAB.keterangan || '',
+  };
+}
+
+function getRecordFingerprint(record: NilaiAB | NilaiC | null): string {
+  if (!record) return 'EMPTY';
+  const recAB = record as NilaiAB;
+  return JSON.stringify([
+    record.penempatan_id,
+    record.skor_1,
+    record.skor_2,
+    record.skor_3,
+    record.skor_4,
+    record.desk_1,
+    record.desk_2,
+    record.desk_3,
+    record.desk_4,
+    recAB.sakit ?? 0,
+    recAB.ijin ?? 0,
+    recAB.alpa ?? 0,
+    recAB.keterangan ?? '',
+    Boolean(record.locked),
+    record.tgl_input ?? '',
+  ]);
+}
+
+function hasValidScores(rec?: NilaiAB | NilaiC | null): boolean {
+  if (!rec) return false;
+  return (
+    isValidScore(rec.skor_1) &&
+    isValidScore(rec.skor_2) &&
+    isValidScore(rec.skor_3) &&
+    isValidScore(rec.skor_4)
+  );
+}
+
+function mergeSavedRecordIntoData(
+  prev: FullAppData,
+  tab: 'A' | 'B' | 'C',
+  penempatanId: string,
+  payload: Record<string, unknown>,
+  actorName: string
+): FullAppData {
+  const s1 = Number(payload.skor_1);
+  const s2 = Number(payload.skor_2);
+  const s3 = Number(payload.skor_3);
+  const s4 = Number(payload.skor_4);
+  const rata = calcRataNilai(s1, s2, s3, s4);
+  const now = new Date().toISOString();
+
+  const existingList = tab === 'A' ? prev.nilaiA : tab === 'B' ? prev.nilaiB : prev.nilaiC;
+  const existing = existingList.find((n) => n.penempatan_id === penempatanId);
+
+  const nextRec: NilaiAB | NilaiC =
+    tab === 'C'
+      ? {
+          id: existing?.id || `NC-${penempatanId}`,
+          penempatan_id: penempatanId,
+          skor_1: s1,
+          skor_2: s2,
+          skor_3: s3,
+          skor_4: s4,
+          desk_1: String(payload.desk_1 || ''),
+          desk_2: String(payload.desk_2 || ''),
+          desk_3: String(payload.desk_3 || ''),
+          desk_4: String(payload.desk_4 || ''),
+          rata_rata: rata,
+          locked: Boolean(existing?.locked),
+          tgl_input: now,
+          input_oleh: actorName,
+        }
+      : {
+          id: existing?.id || `N${tab}-${penempatanId}`,
+          penempatan_id: penempatanId,
+          skor_1: s1,
+          skor_2: s2,
+          skor_3: s3,
+          skor_4: s4,
+          desk_1: String(payload.desk_1 || ''),
+          desk_2: String(payload.desk_2 || ''),
+          desk_3: String(payload.desk_3 || ''),
+          desk_4: String(payload.desk_4 || ''),
+          rata_rata: rata,
+          sakit: Math.max(0, Number(payload.sakit ?? (existing as NilaiAB | undefined)?.sakit ?? 0)),
+          ijin: Math.max(0, Number(payload.ijin ?? (existing as NilaiAB | undefined)?.ijin ?? 0)),
+          alpa: Math.max(0, Number(payload.alpa ?? (existing as NilaiAB | undefined)?.alpa ?? 0)),
+          keterangan: String(payload.keterangan ?? (existing as NilaiAB | undefined)?.keterangan ?? ''),
+          locked: Boolean(existing?.locked),
+          tgl_input: now,
+          input_oleh: actorName,
+        };
+
+  const upsertList = <T extends { penempatan_id: string }>(arr: T[], item: T): T[] => {
+    const exists = arr.some((x) => x.penempatan_id === item.penempatan_id);
+    return exists
+      ? arr.map((x) => (x.penempatan_id === item.penempatan_id ? item : x))
+      : [...arr, item];
+  };
+
+  const nextA = tab === 'A' ? upsertList(prev.nilaiA, nextRec as NilaiAB) : prev.nilaiA;
+  const nextB = tab === 'B' ? upsertList(prev.nilaiB, nextRec as NilaiAB) : prev.nilaiB;
+  const nextC = tab === 'C' ? upsertList(prev.nilaiC, nextRec as NilaiC) : prev.nilaiC;
+
+  const updatedRekap = computeRekap(
+    penempatanId,
+    nextA.find((x) => x.penempatan_id === penempatanId),
+    nextB.find((x) => x.penempatan_id === penempatanId),
+    nextC.find((x) => x.penempatan_id === penempatanId),
+    prev.setting
+  );
+
+  const nextRekaps = upsertList(prev.rekaps, updatedRekap);
+
+  return {
+    ...prev,
+    nilaiA: nextA,
+    nilaiB: nextB,
+    nilaiC: nextC,
+    rekaps: nextRekaps,
+  };
+}
+
 export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
   data,
   session,
@@ -78,18 +223,27 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
   onNotify,
 }) => {
   const role = session.user.peran;
-  const [tab, setTab] = useState<'A' | 'B' | 'C'>(
-    initialTab || (role === 'instruktur' ? 'A' : 'B')
-  );
+  const defaultTab: 'A' | 'B' | 'C' =
+    initialTab || (role === 'guru' && data.setting.instruktur_login_aktif ? 'B' : 'A');
+
+  const [tab, setTab] = useState<'A' | 'B' | 'C'>(defaultTab);
   const [mode, setMode] = useState<'form' | 'grid'>('form');
   const [filterKelas, setFilterKelas] = useState('');
   const [selectedPenId, setSelectedPenId] = useState(initialPenempatanId || '');
   const [draft, setDraft] = useState<FormDraft>(EMPTY_DRAFT);
+  const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
 
   // Quick spreadsheet grid state: penempatan_id -> [s1, s2, s3, s4]
   const [gridEdits, setGridEdits] = useState<Record<string, [string, string, string, string]>>({});
+
+  const formSectionRef = useRef<HTMLDivElement | null>(null);
+  const lastSyncRef = useRef<{ penId: string; tab: 'A' | 'B' | 'C'; fp: string }>({
+    penId: '',
+    tab: defaultTab,
+    fp: '',
+  });
 
   useEffect(() => {
     if (initialTab) setTab(initialTab);
@@ -99,6 +253,20 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
     if (initialPenempatanId) setSelectedPenId(initialPenempatanId);
   }, [initialPenempatanId]);
 
+  // Fast lookup maps for A, B, C records
+  const nilaiAMap = useMemo(
+    () => new Map(data.nilaiA.map((n) => [n.penempatan_id, n])),
+    [data.nilaiA]
+  );
+  const nilaiBMap = useMemo(
+    () => new Map(data.nilaiB.map((n) => [n.penempatan_id, n])),
+    [data.nilaiB]
+  );
+  const nilaiCMap = useMemo(
+    () => new Map(data.nilaiC.map((n) => [n.penempatan_id, n])),
+    [data.nilaiC]
+  );
+
   // Scoped placements
   const placementList = useMemo(() => {
     return data.penempatans
@@ -107,7 +275,10 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
         const dudika = data.dudikas.find((d) => d.id === p.dudika_id);
         const guru = data.gurus.find((g) => g.id === p.guru_id);
         const rekap = data.rekaps.find((r) => r.penempatan_id === p.id);
-        return { p, siswa, dudika, guru, rekap };
+        const recA = nilaiAMap.get(p.id) || null;
+        const recB = nilaiBMap.get(p.id) || null;
+        const recC = nilaiCMap.get(p.id) || null;
+        return { p, siswa, dudika, guru, rekap, recA, recB, recC };
       })
       .filter(({ siswa }) => {
         if (!siswa || !siswa.aktif) return false;
@@ -116,7 +287,20 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
         return true;
       })
       .sort((a, b) => (a.siswa?.nama || '').localeCompare(b.siswa?.nama || ''));
-  }, [data, selectedProgram, filterKelas]);
+  }, [data, selectedProgram, filterKelas, nilaiAMap, nilaiBMap, nilaiCMap]);
+
+  // Count filled records per component for tab badges
+  const filledCounts = useMemo(() => {
+    let a = 0;
+    let b = 0;
+    let c = 0;
+    placementList.forEach(({ recA, recB, recC }) => {
+      if (hasValidScores(recA)) a++;
+      if (hasValidScores(recB)) b++;
+      if (hasValidScores(recC)) c++;
+    });
+    return { A: a, B: b, C: c, total: placementList.length };
+  }, [placementList]);
 
   const kelasOptions = useMemo(() => {
     const set = new Set<string>();
@@ -164,40 +348,34 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
 
   const existingRecord = useMemo<NilaiAB | NilaiC | null>(() => {
     if (!selectedPenId) return null;
-    if (tab === 'A') return data.nilaiA.find((n) => n.penempatan_id === selectedPenId) || null;
-    if (tab === 'B') return data.nilaiB.find((n) => n.penempatan_id === selectedPenId) || null;
-    return data.nilaiC.find((n) => n.penempatan_id === selectedPenId) || null;
-  }, [data.nilaiA, data.nilaiB, data.nilaiC, selectedPenId, tab]);
+    if (tab === 'A') return nilaiAMap.get(selectedPenId) || null;
+    if (tab === 'B') return nilaiBMap.get(selectedPenId) || null;
+    return nilaiCMap.get(selectedPenId) || null;
+  }, [nilaiAMap, nilaiBMap, nilaiCMap, selectedPenId, tab]);
 
-  // Load record into form draft when switching student or tab
+  const recordFingerprint = useMemo(() => getRecordFingerprint(existingRecord), [existingRecord]);
+
+  // Sinkronisasi aman ke form draft:
+  // - Selalu muat ulang saat ganti siswa atau ganti tab (A/B/C)
+  // - Saat polling realtime 15 detik berjalan di latar belakang, JANGAN hapus ketikan guru yang belum disimpan!
   useEffect(() => {
-    setSavedNotice('');
-    if (!existingRecord) {
-      setDraft(EMPTY_DRAFT);
+    const contextChanged =
+      lastSyncRef.current.penId !== selectedPenId || lastSyncRef.current.tab !== tab;
+    const dataChanged = lastSyncRef.current.fp !== recordFingerprint;
+
+    if (contextChanged) {
+      setSavedNotice('');
+      setIsDirty(false);
+      setDraft(buildDraftFromRecord(existingRecord));
+      lastSyncRef.current = { penId: selectedPenId, tab, fp: recordFingerprint };
       return;
     }
-    const recAB = existingRecord as NilaiAB;
-    setDraft({
-      skor_1: existingRecord.skor_1 !== null ? String(existingRecord.skor_1) : '',
-      skor_2: existingRecord.skor_2 !== null ? String(existingRecord.skor_2) : '',
-      skor_3: existingRecord.skor_3 !== null ? String(existingRecord.skor_3) : '',
-      skor_4: existingRecord.skor_4 !== null ? String(existingRecord.skor_4) : '',
-      desk_1: existingRecord.desk_1 || '',
-      desk_2: existingRecord.desk_2 || '',
-      desk_3: existingRecord.desk_3 || '',
-      desk_4: existingRecord.desk_4 || '',
-      manualDesk: [
-        Boolean(existingRecord.desk_1),
-        Boolean(existingRecord.desk_2),
-        Boolean(existingRecord.desk_3),
-        Boolean(existingRecord.desk_4),
-      ],
-      sakit: String(recAB.sakit ?? 0),
-      ijin: String(recAB.ijin ?? 0),
-      alpa: String(recAB.alpa ?? 0),
-      keterangan: recAB.keterangan || '',
-    });
-  }, [existingRecord, selectedPenId, tab]);
+
+    if (dataChanged && !isDirty) {
+      setDraft(buildDraftFromRecord(existingRecord));
+      lastSyncRef.current = { penId: selectedPenId, tab, fp: recordFingerprint };
+    }
+  }, [existingRecord, recordFingerprint, selectedPenId, tab, isDirty]);
 
   // Check edit permission
   const canEdit = useMemo(() => {
@@ -246,6 +424,8 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
     const scoreKey = `skor_${idx + 1}` as 'skor_1' | 'skor_2' | 'skor_3' | 'skor_4';
     const deskKey = `desk_${idx + 1}` as 'desk_1' | 'desk_2' | 'desk_3' | 'desk_4';
 
+    setIsDirty(true);
+    setSavedNotice('');
     setDraft((prev) => {
       const next = { ...prev, [scoreKey]: value };
       const num = value === '' ? null : Number(value);
@@ -258,6 +438,8 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
 
   const handleDeskChange = (idx: 0 | 1 | 2 | 3, value: string) => {
     const deskKey = `desk_${idx + 1}` as 'desk_1' | 'desk_2' | 'desk_3' | 'desk_4';
+    setIsDirty(true);
+    setSavedNotice('');
     setDraft((prev) => {
       const manual: [boolean, boolean, boolean, boolean] = [...prev.manualDesk];
       manual[idx] = value.trim().length > 0;
@@ -266,6 +448,8 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
   };
 
   const regenerateAllDescriptions = () => {
+    setIsDirty(true);
+    setSavedNotice('');
     setDraft((prev) => {
       const scores = [prev.skor_1, prev.skor_2, prev.skor_3, prev.skor_4];
       return {
@@ -335,7 +519,15 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
       return;
     }
 
-    if (res.data) onDataUpdated(res.data);
+    setIsDirty(false);
+    if (res.data && Array.isArray(res.data.siswas)) {
+      onDataUpdated(res.data);
+    } else {
+      onDataUpdated(
+        mergeSavedRecordIntoData(data, tab, selectedPenId, payload, session.user.nama)
+      );
+    }
+
     setSavedNotice(`Tersimpan pada ${new Date().toLocaleTimeString('id-ID')}`);
     onNotify('success', `Nilai ${tab} untuk ${currentItem?.siswa?.nama} berhasil disimpan.`);
 
@@ -363,8 +555,15 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
       onNotify('error', res.message || 'Gagal mengubah status kunci nilai.');
       return;
     }
-    if (res.data) onDataUpdated(res.data);
+    if (res.data && Array.isArray(res.data.siswas)) onDataUpdated(res.data);
     onNotify('success', nextLocked ? `Nilai ${tab} berhasil dikunci.` : `Kunci Nilai ${tab} dibuka.`);
+  };
+
+  const handleJumpToStudent = (penId: string, targetTab?: 'A' | 'B' | 'C') => {
+    if (targetTab) setTab(targetTab);
+    setSelectedPenId(penId);
+    setMode('form');
+    formSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   /* ===== QUICK SPREADSHEET GRID HELPERS ===== */
@@ -372,16 +571,16 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
     if (gridEdits[penId]) return gridEdits[penId];
     const rec =
       tab === 'A'
-        ? data.nilaiA.find((n) => n.penempatan_id === penId)
+        ? nilaiAMap.get(penId)
         : tab === 'B'
-          ? data.nilaiB.find((n) => n.penempatan_id === penId)
-          : data.nilaiC.find((n) => n.penempatan_id === penId);
+          ? nilaiBMap.get(penId)
+          : nilaiCMap.get(penId);
     if (!rec) return ['', '', '', ''];
     return [
-      rec.skor_1 !== null ? String(rec.skor_1) : '',
-      rec.skor_2 !== null ? String(rec.skor_2) : '',
-      rec.skor_3 !== null ? String(rec.skor_3) : '',
-      rec.skor_4 !== null ? String(rec.skor_4) : '',
+      rec.skor_1 !== null && rec.skor_1 !== undefined ? String(rec.skor_1) : '',
+      rec.skor_2 !== null && rec.skor_2 !== undefined ? String(rec.skor_2) : '',
+      rec.skor_3 !== null && rec.skor_3 !== undefined ? String(rec.skor_3) : '',
+      rec.skor_4 !== null && rec.skor_4 !== undefined ? String(rec.skor_4) : '',
     ];
   };
 
@@ -411,10 +610,10 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
 
     const existing =
       tab === 'A'
-        ? data.nilaiA.find((n) => n.penempatan_id === penId)
+        ? nilaiAMap.get(penId)
         : tab === 'B'
-          ? data.nilaiB.find((n) => n.penempatan_id === penId)
-          : data.nilaiC.find((n) => n.penempatan_id === penId);
+          ? nilaiBMap.get(penId)
+          : nilaiCMap.get(penId);
 
     const payload: Record<string, unknown> = {
       penempatan_id: penId,
@@ -442,7 +641,11 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
       onNotify('error', res.message || 'Gagal menyimpan baris.');
       return;
     }
-    if (res.data) onDataUpdated(res.data);
+    if (res.data && Array.isArray(res.data.siswas)) {
+      onDataUpdated(res.data);
+    } else {
+      onDataUpdated(mergeSavedRecordIntoData(data, tab, penId, payload, session.user.nama));
+    }
     setGridEdits((prev) => {
       const next = { ...prev };
       delete next[penId];
@@ -457,8 +660,8 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Input Nilai PKL</h1>
           <p className="text-sm text-slate-600 mt-1">
-            Input Nilai DUDIKA (A), Observasi (B), dan Presentasi & Analisis Peluang Wirausaha (C).
-            Bobot aktif: {data.setting.bobot_A}% A + {data.setting.bobot_B}% B +{' '}
+            Input Nilai DUDIKA (A), Observasi (B), dan Presentasi &amp; Analisis Peluang Wirausaha
+            (C). Bobot aktif: {data.setting.bobot_A}% A + {data.setting.bobot_B}% B +{' '}
             {data.setting.bobot_C}% C.
           </p>
         </div>
@@ -492,15 +695,27 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
         </div>
       </div>
 
-      {/* Component Tabs: A, B, C */}
+      {/* Component Tabs: A, B, C dengan indikator jumlah terisi */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
           {(
             [
-              { id: 'A', label: `Nilai A — DUDIKA (${data.setting.bobot_A}%)` },
-              { id: 'B', label: `Nilai B — Observasi (${data.setting.bobot_B}%)` },
-              { id: 'C', label: `Nilai C — Presentasi (${data.setting.bobot_C}%)` },
-            ] as const
+              {
+                id: 'A' as const,
+                label: `Nilai A — DUDIKA (${data.setting.bobot_A}%)`,
+                count: filledCounts.A,
+              },
+              {
+                id: 'B' as const,
+                label: `Nilai B — Observasi (${data.setting.bobot_B}%)`,
+                count: filledCounts.B,
+              },
+              {
+                id: 'C' as const,
+                label: `Nilai C — Presentasi (${data.setting.bobot_C}%)`,
+                count: filledCounts.C,
+              },
+            ]
           ).map((item) => (
             <button
               key={item.id}
@@ -509,13 +724,22 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                 setTab(item.id);
                 setGridEdits({});
               }}
-              className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
                 tab === item.id
                   ? 'bg-white text-[#0F4C81] shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {item.label}
+              <span>{item.label}</span>
+              <span
+                className={`text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded ${
+                  item.count > 0
+                    ? 'bg-emerald-50 text-emerald-700 font-semibold'
+                    : 'bg-slate-200/70 text-slate-500'
+                }`}
+              >
+                {item.count}/{filledCounts.total}
+              </span>
             </button>
           ))}
         </div>
@@ -540,7 +764,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
         </div>
       ) : mode === 'form' ? (
         /* ==================== MODE FORMULIR LENGKAP ==================== */
-        <div className="space-y-5">
+        <div ref={formSectionRef} className="space-y-5">
           {/* Student selector bar */}
           <section className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex-1 min-w-0">
@@ -552,28 +776,74 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                 onChange={(e) => setSelectedPenId(e.target.value)}
                 className="w-full px-3.5 py-2.5 text-sm font-medium bg-white border border-slate-300 rounded-lg text-slate-900"
               >
-                {placementList.map(({ p, siswa, dudika, rekap }) => {
-                  const done =
-                    (tab === 'A' && rekap?.A_rata !== null) ||
-                    (tab === 'B' && rekap?.B_rata !== null) ||
-                    (tab === 'C' && rekap?.C_rata !== null);
+                {placementList.map(({ p, siswa, dudika, recA, recB, recC }) => {
+                  const activeRec = tab === 'A' ? recA : tab === 'B' ? recB : recC;
+                  const done = hasValidScores(activeRec);
+                  const scoreText =
+                    done && activeRec?.rata_rata !== null && activeRec?.rata_rata !== undefined
+                      ? `[Sudah: ${roundDisplay(activeRec.rata_rata)}] `
+                      : '[Belum] ';
                   return (
                     <option key={p.id} value={p.id}>
-                      {done ? '[Sudah] ' : '[Belum] '}
+                      {scoreText}
                       {siswa?.nama} — {siswa?.kelas} ({dudika?.nama_tempat || '—'})
                     </option>
                   );
                 })}
               </select>
+
               {currentItem && (
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                  <span className="font-mono">NISN: {currentItem.siswa?.nisn}</span>
-                  <span>·</span>
-                  <span>Tempat PKL: {currentItem.dudika?.nama_tempat}</span>
-                  <span>·</span>
-                  <span>Instruktur: {currentItem.dudika?.instruktur_nama || '—'}</span>
-                  <span>·</span>
-                  <span>Pembimbing: {currentItem.guru?.nama || '—'}</span>
+                <div className="mt-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                    <span className="font-mono">NISN: {currentItem.siswa?.nisn}</span>
+                    <span>·</span>
+                    <span>Tempat PKL: {currentItem.dudika?.nama_tempat}</span>
+                    <span>·</span>
+                    <span>Instruktur: {currentItem.dudika?.instruktur_nama || '—'}</span>
+                    <span>·</span>
+                    <span>Pembimbing: {currentItem.guru?.nama || '—'}</span>
+                  </div>
+
+                  {/* Ringkasan cepat nilai A, B, C siswa terpilih agar guru langsung lihat nilai tersimpan */}
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {(
+                      [
+                        { id: 'A' as const, label: 'Nilai A', rec: currentItem.recA },
+                        { id: 'B' as const, label: 'Nilai B', rec: currentItem.recB },
+                        { id: 'C' as const, label: 'Nilai C', rec: currentItem.recC },
+                      ]
+                    ).map((item) => {
+                      const filled = hasValidScores(item.rec);
+                      const isCurrent = tab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setTab(item.id)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md border transition-colors ${
+                            isCurrent
+                              ? 'border-[#0F4C81] bg-sky-50 text-[#0F4C81] font-semibold'
+                              : filled
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                                : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100'
+                          }`}
+                        >
+                          <span>{item.label}:</span>
+                          <span className="font-mono tabular-nums font-semibold">
+                            {filled && item.rec?.rata_rata !== null && item.rec?.rata_rata !== undefined
+                              ? roundDisplay(item.rec.rata_rata)
+                              : 'Belum'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {currentItem.rekap?.lengkap && currentItem.rekap.nilai_akhir !== null && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-900 text-white font-mono tabular-nums">
+                        Akhir: {roundDisplay(currentItem.rekap.nilai_akhir)} (
+                        {currentItem.rekap.predikat})
+                      </span>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -639,14 +909,27 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
           {/* 4 Element Score & Description Table */}
           <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-900">
-                Elemen Penilaian —{' '}
-                {tab === 'A'
-                  ? 'Daftar Nilai dari DUDI (A)'
-                  : tab === 'B'
-                    ? 'Daftar Nilai Observasi (B)'
-                    : 'Penilaian Ujian Presentasi & Analisis Peluang Wirausaha (C)'}
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Elemen Penilaian —{' '}
+                  {tab === 'A'
+                    ? 'Daftar Nilai dari DUDI (A)'
+                    : tab === 'B'
+                      ? 'Daftar Nilai Observasi (B)'
+                      : 'Penilaian Ujian Presentasi & Analisis Peluang Wirausaha (C)'}
+                </h2>
+                {hasValidScores(existingRecord) && !isDirty && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded">
+                    <CheckCircle2 className="w-3 h-3" />
+                    <span>Tersimpan</span>
+                  </span>
+                )}
+                {isDirty && (
+                  <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded">
+                    Belum disimpan
+                  </span>
+                )}
+              </div>
               {canEdit && (
                 <button
                   type="button"
@@ -713,7 +996,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
 
                     <div className="lg:col-span-5">
                       <label className="block text-xs font-medium text-slate-600 mb-1">
-                        Deskripsi (Otomatis & Dapat Diedit)
+                        Deskripsi (Otomatis &amp; Dapat Diedit)
                       </label>
                       <textarea
                         rows={2}
@@ -744,7 +1027,11 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                         min={0}
                         disabled={!canEdit}
                         value={draft.sakit}
-                        onChange={(e) => setDraft({ ...draft, sakit: e.target.value })}
+                        onChange={(e) => {
+                          setIsDirty(true);
+                          setSavedNotice('');
+                          setDraft({ ...draft, sakit: e.target.value });
+                        }}
                         className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg disabled:bg-slate-100"
                       />
                     </div>
@@ -755,7 +1042,11 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                         min={0}
                         disabled={!canEdit}
                         value={draft.ijin}
-                        onChange={(e) => setDraft({ ...draft, ijin: e.target.value })}
+                        onChange={(e) => {
+                          setIsDirty(true);
+                          setSavedNotice('');
+                          setDraft({ ...draft, ijin: e.target.value });
+                        }}
                         className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg disabled:bg-slate-100"
                       />
                     </div>
@@ -766,7 +1057,11 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                         min={0}
                         disabled={!canEdit}
                         value={draft.alpa}
-                        onChange={(e) => setDraft({ ...draft, alpa: e.target.value })}
+                        onChange={(e) => {
+                          setIsDirty(true);
+                          setSavedNotice('');
+                          setDraft({ ...draft, alpa: e.target.value });
+                        }}
                         className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg disabled:bg-slate-100"
                       />
                     </div>
@@ -781,7 +1076,11 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                     rows={2}
                     disabled={!canEdit}
                     value={draft.keterangan}
-                    onChange={(e) => setDraft({ ...draft, keterangan: e.target.value })}
+                    onChange={(e) => {
+                      setIsDirty(true);
+                      setSavedNotice('');
+                      setDraft({ ...draft, keterangan: e.target.value });
+                    }}
                     placeholder="Catatan singkat pembimbing / instruktur (opsional)..."
                     className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg disabled:bg-slate-100"
                   />
@@ -798,9 +1097,12 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                     <span>{savedNotice}</span>
                   </span>
                 ) : existingRecord?.tgl_input ? (
-                  <span>
-                    Terakhir disimpan: {formatDateTimeID(existingRecord.tgl_input)} oleh{' '}
-                    {existingRecord.input_oleh}
+                  <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>
+                      Tersimpan pada {formatDateTimeID(existingRecord.tgl_input)} oleh{' '}
+                      {existingRecord.input_oleh}
+                    </span>
                   </span>
                 ) : (
                   <span>Nilai {tab} untuk siswa ini belum disimpan.</span>
@@ -816,7 +1118,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg disabled:opacity-60 whitespace-nowrap"
                   >
                     <Save className="w-4 h-4" />
-                    <span>Simpan</span>
+                    <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
                   </button>
                   <button
                     type="button"
@@ -824,22 +1126,148 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                     onClick={() => handleSaveForm(true)}
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] rounded-lg disabled:opacity-60 whitespace-nowrap"
                   >
-                    <span>Simpan & Lanjut Siswa Berikutnya</span>
+                    <span>Simpan &amp; Lanjut Siswa Berikutnya</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
               )}
             </div>
           </section>
+
+          {/* Daftar Nilai PKL yang Sudah Diinput — selalu terlihat di bawah formulir */}
+          <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Daftar Nilai PKL Siswa ({placementList.length} siswa)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Seluruh nilai yang sudah disimpan tampil langsung di sini. Klik angka nilai A, B,
+                  atau C untuk melihat atau mengubah rinciannya.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-mono">
+                <span className="px-2 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  A: {filledCounts.A}/{filledCounts.total}
+                </span>
+                <span className="px-2 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  B: {filledCounts.B}/{filledCounts.total}
+                </span>
+                <span className="px-2 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  C: {filledCounts.C}/{filledCounts.total}
+                </span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 w-12 text-center">No</th>
+                    <th className="px-4 py-3">Peserta Didik</th>
+                    <th className="px-4 py-3">Tempat PKL</th>
+                    <th className="px-3 py-3 text-center">Nilai A</th>
+                    <th className="px-3 py-3 text-center">Nilai B</th>
+                    <th className="px-3 py-3 text-center">Nilai C</th>
+                    <th className="px-3 py-3 text-center">Nilai Akhir</th>
+                    <th className="px-4 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {placementList.map(({ p, siswa, dudika, rekap, recA, recB, recC }, idx) => {
+                    const isSelected = p.id === selectedPenId;
+                    const renderScoreBtn = (
+                      targetTab: 'A' | 'B' | 'C',
+                      rec: NilaiAB | NilaiC | null
+                    ) => {
+                      const filled = hasValidScores(rec);
+                      const activeCell = isSelected && tab === targetTab;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleJumpToStudent(p.id, targetTab)}
+                          title={
+                            filled
+                              ? `Klik untuk melihat/mengubah Nilai ${targetTab} (Skor: ${rec?.skor_1}, ${rec?.skor_2}, ${rec?.skor_3}, ${rec?.skor_4})`
+                              : `Klik untuk menginput Nilai ${targetTab}`
+                          }
+                          className={`inline-flex items-center justify-center min-w-[64px] px-2.5 py-1 text-xs font-mono tabular-nums rounded-md border transition-colors ${
+                            activeCell
+                              ? 'border-[#0F4C81] bg-[#0F4C81] text-white font-semibold'
+                              : filled
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 font-semibold hover:bg-emerald-100'
+                                : 'border-slate-200 bg-white text-slate-400 hover:bg-slate-50 hover:text-slate-600'
+                          }`}
+                        >
+                          {filled && rec?.rata_rata !== null && rec?.rata_rata !== undefined
+                            ? roundDisplay(rec.rata_rata)
+                            : '—'}
+                        </button>
+                      );
+                    };
+
+                    return (
+                      <tr
+                        key={p.id}
+                        className={isSelected ? 'bg-sky-50/70' : 'hover:bg-slate-50/70'}
+                      >
+                        <td className="px-4 py-2.5 text-center text-xs font-mono text-slate-500">
+                          {idx + 1}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <div className="font-medium text-slate-900">{siswa?.nama}</div>
+                          <div className="text-xs text-slate-500 font-mono">
+                            {siswa?.kelas} · {siswa?.nisn}
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5 text-xs text-slate-700">
+                          {dudika?.nama_tempat || '—'}
+                        </td>
+                        <td className="px-3 py-2.5 text-center">{renderScoreBtn('A', recA)}</td>
+                        <td className="px-3 py-2.5 text-center">{renderScoreBtn('B', recB)}</td>
+                        <td className="px-3 py-2.5 text-center">{renderScoreBtn('C', recC)}</td>
+                        <td className="px-3 py-2.5 text-center font-mono tabular-nums text-xs">
+                          {rekap?.lengkap && rekap.nilai_akhir !== null ? (
+                            <span className="font-bold text-slate-900">
+                              {roundDisplay(rekap.nilai_akhir)} ({rekap.predikat})
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">Belum lengkap</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleJumpToStudent(p.id)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border whitespace-nowrap ${
+                              isSelected
+                                ? 'bg-[#0F4C81] text-white border-[#0F4C81]'
+                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                            }`}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>{isSelected ? 'Sedang Dibuka' : 'Lihat / Edit'}</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       ) : (
         /* ==================== MODE TABEL CEPAT (SPREADSHEET) ==================== */
         <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-600">
               Ketik skor 0–100 dan tekan <strong className="font-mono">Tab</strong> untuk berpindah
               kolom dengan cepat. Deskripsi otomatis dibuat sesuai predikat skor.
             </p>
+            <span className="text-xs font-mono text-emerald-700 font-semibold">
+              Terisi Nilai {tab}: {filledCounts[tab]}/{filledCounts.total} siswa
+            </span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
@@ -850,19 +1278,15 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                   <th className="px-2 py-3 text-center w-24">Elemen 2</th>
                   <th className="px-2 py-3 text-center w-24">Elemen 3</th>
                   <th className="px-2 py-3 text-center w-24">Elemen 4</th>
-                  <th className="px-3 py-3 text-right w-24">Rata-rata</th>
+                  <th className="px-3 py-3 text-right w-28">Rata-rata</th>
                   <th className="px-4 py-3 text-right w-28">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {placementList.map(({ p, siswa }) => {
+                {placementList.map(({ p, siswa, recA, recB, recC }) => {
                   const vals = getGridRowScores(p.id);
-                  const existing =
-                    tab === 'A'
-                      ? data.nilaiA.find((n) => n.penempatan_id === p.id)
-                      : tab === 'B'
-                        ? data.nilaiB.find((n) => n.penempatan_id === p.id)
-                        : data.nilaiC.find((n) => n.penempatan_id === p.id);
+                  const existing = tab === 'A' ? recA : tab === 'B' ? recB : recC;
+                  const saved = hasValidScores(existing);
                   const locked = Boolean(existing?.locked && role !== 'admin');
                   const rowEditable =
                     !locked &&
@@ -876,12 +1300,23 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                     vals[2] === '' ? null : Number(vals[2]),
                     vals[3] === '' ? null : Number(vals[3])
                   );
-                  const isDirty = Boolean(gridEdits[p.id]);
+                  const isDirtyRow = Boolean(gridEdits[p.id]);
 
                   return (
-                    <tr key={p.id} className="hover:bg-slate-50/60">
+                    <tr
+                      key={p.id}
+                      className={saved && !isDirtyRow ? 'bg-emerald-50/30 hover:bg-emerald-50/60' : 'hover:bg-slate-50/60'}
+                    >
                       <td className="px-4 py-2.5">
-                        <div className="font-medium text-slate-900">{siswa?.nama}</div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-slate-900">{siswa?.nama}</span>
+                          {saved && !isDirtyRow && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>Tersimpan</span>
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-slate-500 font-mono">
                           {siswa?.kelas}
                           {existing?.locked && ' · Terkunci'}
@@ -909,7 +1344,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                           disabled={!rowEditable || saving}
                           onClick={() => handleSaveGridRow(p.id, siswa?.program_kode || 'APHP')}
                           className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap transition-colors ${
-                            isDirty
+                            isDirtyRow
                               ? 'bg-[#0F4C81] text-white hover:bg-[#0B3B66]'
                               : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'
                           } disabled:opacity-40`}

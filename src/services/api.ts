@@ -199,6 +199,63 @@ function normalizeServerData<T>(data: T): T {
     }));
   }
 
+function toScoreOrNull(v: unknown): number | null {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isNaN(n) ? null : n;
+}
+
+function normalizeNilaiRow(row: Record<string, unknown>, hasKehadiran: boolean) {
+  const base: Record<string, unknown> = {
+    ...row,
+    id: toStr(row.id),
+    penempatan_id: toStr(row.penempatan_id),
+    skor_1: toScoreOrNull(row.skor_1),
+    skor_2: toScoreOrNull(row.skor_2),
+    skor_3: toScoreOrNull(row.skor_3),
+    skor_4: toScoreOrNull(row.skor_4),
+    desk_1: toStr(row.desk_1),
+    desk_2: toStr(row.desk_2),
+    desk_3: toStr(row.desk_3),
+    desk_4: toStr(row.desk_4),
+    rata_rata: toScoreOrNull(row.rata_rata),
+    locked: toBool(row.locked, false),
+    tgl_input: toStr(row.tgl_input),
+    input_oleh: toStr(row.input_oleh),
+  };
+  if (hasKehadiran) {
+    base.sakit = Math.max(0, Number(row.sakit || 0));
+    base.ijin = Math.max(0, Number(row.ijin || 0));
+    base.alpa = Math.max(0, Number(row.alpa || 0));
+    base.keterangan = toStr(row.keterangan);
+  }
+  return base;
+}
+
+  if (Array.isArray(obj.nilaiA)) {
+    obj.nilaiA = obj.nilaiA.map((n: Record<string, unknown>) => normalizeNilaiRow(n, true));
+  }
+  if (Array.isArray(obj.nilaiB)) {
+    obj.nilaiB = obj.nilaiB.map((n: Record<string, unknown>) => normalizeNilaiRow(n, true));
+  }
+  if (Array.isArray(obj.nilaiC)) {
+    obj.nilaiC = obj.nilaiC.map((n: Record<string, unknown>) => normalizeNilaiRow(n, false));
+  }
+  if (Array.isArray(obj.rekaps)) {
+    obj.rekaps = obj.rekaps.map((r: Record<string, unknown>) => ({
+      ...r,
+      penempatan_id: toStr(r.penempatan_id),
+      A_rata: toScoreOrNull(r.A_rata),
+      B_rata: toScoreOrNull(r.B_rata),
+      C_rata: toScoreOrNull(r.C_rata),
+      nilai_akhir: toScoreOrNull(r.nilai_akhir),
+      predikat: toStr(r.predikat),
+      status_kelengkapan: toStr(r.status_kelengkapan),
+      lengkap: toBool(r.lengkap, false),
+      all_locked: toBool(r.all_locked, false),
+    }));
+  }
+
   if (Array.isArray(obj.logs)) {
     obj.logs = obj.logs.map((l: Record<string, unknown>) => ({
       ...l,
@@ -306,6 +363,10 @@ export async function callApi<T = unknown>(
             message: json.message,
           };
         }
+        return {
+          ok: true,
+          message: json.message,
+        };
       }
 
       return json;
