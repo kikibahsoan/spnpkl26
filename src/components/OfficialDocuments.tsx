@@ -17,7 +17,7 @@ const KopSurat: React.FC<{ bundle: RaportBundle }> = ({ bundle }) => {
     <div className="mb-3">
       <div className="flex items-center justify-between gap-3 pb-2 border-b-[3px] border-black">
         <div className="w-[78px] flex justify-center shrink-0">
-          <LogoSekolah url={s.logo_sekolah_url} size={72} />
+          <LogoProvinsi url={s.logo_provinsi_url} size={72} />
         </div>
         <div className="flex-1 text-center leading-tight">
           <div style={{ fontSize: '12pt' }}>{s.pemerintah}</div>
@@ -29,7 +29,7 @@ const KopSurat: React.FC<{ bundle: RaportBundle }> = ({ bundle }) => {
           <div style={{ fontSize: '12pt', fontWeight: 700, marginTop: '1px' }}>{s.kota}</div>
         </div>
         <div className="w-[78px] flex justify-center shrink-0">
-          <LogoProvinsi url={s.logo_provinsi_url} size={72} />
+          <LogoSekolah url={s.logo_sekolah_url} size={72} />
         </div>
       </div>
       <div className="border-b border-black mt-[2px]" />

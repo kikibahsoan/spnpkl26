@@ -141,8 +141,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <LogoSekolah url={setting?.logo_sekolah_url} size={42} />
             <LogoProvinsi url={setting?.logo_provinsi_url} size={40} />
+            <LogoSekolah url={setting?.logo_sekolah_url} size={42} />
             <span className="font-bold text-slate-900 text-base tracking-tight truncate">
               {setting?.nama_sekolah || 'SMK NEGERI 2 GORONTALO'}
             </span>
@@ -160,8 +160,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <section className="lg:col-span-5 bg-[#0F4C81] text-white rounded-xl p-7 sm:p-8 flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-4 mb-6">
-                <LogoSekolah url={setting?.logo_sekolah_url} size={68} />
                 <LogoProvinsi url={setting?.logo_provinsi_url} size={64} />
+                <LogoSekolah url={setting?.logo_sekolah_url} size={68} />
               </div>
 
               <p className="text-sky-200 text-xs font-medium tracking-wide">
