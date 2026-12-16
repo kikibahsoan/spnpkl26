@@ -48,6 +48,7 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
   const [newLocNama, setNewLocNama] = useState('');
   const [newLocAlamat, setNewLocAlamat] = useState('');
   const [newLocInstruktur, setNewLocInstruktur] = useState('');
+  const [newLocInstrukturNip, setNewLocInstrukturNip] = useState('');
 
   // Direct DUDIKA location edit modal (from Grouped view)
   const [dudikaEditModal, setDudikaEditModal] = useState<Partial<Dudika> | null>(null);
@@ -79,6 +80,8 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
           siswa.nama.toLowerCase().includes(q) ||
           siswa.kelas.toLowerCase().includes(q) ||
           (dudika?.nama_tempat.toLowerCase().includes(q) ?? false) ||
+          (dudika?.instruktur_nama.toLowerCase().includes(q) ?? false) ||
+          (dudika?.instruktur_nip?.toLowerCase().includes(q) ?? false) ||
           (guru?.nama.toLowerCase().includes(q) ?? false) ||
           (p.proyek?.toLowerCase().includes(q) ?? false) ||
           (p.kota_kab?.toLowerCase().includes(q) ?? false)
@@ -112,6 +115,7 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
         dudikaName: string;
         alamat: string;
         instruktur: string;
+        instrukturNip: string;
         items: typeof enriched;
       }
     >();
@@ -123,6 +127,7 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
           dudikaName: row.dudika?.nama_tempat || 'Belum Ditentukan',
           alamat: row.dudika?.alamat || '',
           instruktur: row.dudika?.instruktur_nama || '—',
+          instrukturNip: row.dudika?.instruktur_nip || '',
           items: [],
         });
       }
@@ -136,6 +141,7 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
     setNewLocNama('');
     setNewLocAlamat('');
     setNewLocInstruktur('');
+    setNewLocInstrukturNip('');
     setModalPen({
       ...initial,
       tgl_mulai: initial.tgl_mulai || '2026-07-13',
@@ -170,6 +176,7 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
           alamat: newLocAlamat.trim(),
           bidang_usaha: '',
           instruktur_nama: newLocInstruktur.trim(),
+          instruktur_nip: newLocInstrukturNip.trim(),
           instruktur_jabatan: '',
           instruktur_telp: '',
           aktif: true,
@@ -455,6 +462,7 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
                         <div className="text-slate-900">{dudika?.nama_tempat || '—'}</div>
                         <div className="text-xs text-slate-500">
                           Instruktur: {dudika?.instruktur_nama || '—'}
+                          {dudika?.instruktur_nip ? ` · NIP. ${dudika.instruktur_nip}` : ''}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-slate-800">
@@ -529,6 +537,7 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Instruktur: {group.instruktur}
+                    {group.instrukturNip ? ` (NIP. ${group.instrukturNip})` : ''}
                     {group.alamat ? ` · ${group.alamat}` : ''}
                   </p>
                 </div>
@@ -689,6 +698,18 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
                         className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
                       />
                     </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      NIP Instruktur DUDI (Jika ada)
+                    </label>
+                    <input
+                      type="text"
+                      value={newLocInstrukturNip}
+                      onChange={(e) => setNewLocInstrukturNip(e.target.value)}
+                      placeholder="Kosongkan jika tidak ada"
+                      className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg"
+                    />
                   </div>
                 </div>
               )}
@@ -874,6 +895,20 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                NIP Instruktur DUDI (Jika ada)
+              </label>
+              <input
+                type="text"
+                value={dudikaEditModal.instruktur_nip || ''}
+                onChange={(e) =>
+                  setDudikaEditModal({ ...dudikaEditModal, instruktur_nip: e.target.value })
+                }
+                placeholder="Kosongkan jika instruktur tidak memiliki NIP"
+                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg"
+              />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button

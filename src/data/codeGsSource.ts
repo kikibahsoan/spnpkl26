@@ -33,7 +33,7 @@ var SHEETS = {
   USERS: ['id', 'username', 'password_hash', 'salt', 'nama', 'peran', 'program_kode', 'nip', 'aktif', 'last_login', 'created_at', 'updated_at', 'updated_by'],
   GURU: ['id', 'nama', 'nip', 'program_kode', 'password_hash', 'salt', 'wajib_ganti', 'gagal_login', 'terkunci_sampai', 'user_id', 'aktif', 'created_at', 'updated_at', 'updated_by'],
   SISWA: ['id', 'nisn', 'nama', 'kelas', 'program_kode', 'tahun_ajaran', 'aktif', 'jenis_kelamin', 'is_sample', 'created_at', 'updated_at', 'updated_by'],
-  DUDIKA: ['id', 'nama_tempat', 'alamat', 'bidang_usaha', 'instruktur_nama', 'instruktur_jabatan', 'instruktur_telp', 'user_id_instruktur', 'aktif', 'is_sample', 'created_at', 'updated_at', 'updated_by'],
+  DUDIKA: ['id', 'nama_tempat', 'alamat', 'bidang_usaha', 'instruktur_nama', 'instruktur_jabatan', 'instruktur_telp', 'user_id_instruktur', 'aktif', 'is_sample', 'created_at', 'updated_at', 'updated_by', 'instruktur_nip'],
   PENEMPATAN: ['id', 'siswa_id', 'dudika_id', 'guru_id', 'tgl_mulai', 'tgl_selesai', 'tahun_ajaran', 'semester', 'kota_kab', 'proyek', 'keterangan_status', 'is_sample', 'created_at', 'updated_at', 'updated_by'],
   NILAI_A: ['id', 'penempatan_id', 'skor_1', 'skor_2', 'skor_3', 'skor_4', 'desk_1', 'desk_2', 'desk_3', 'desk_4', 'rata_rata', 'sakit', 'ijin', 'alpa', 'keterangan', 'locked', 'tgl_input', 'input_oleh', 'created_at', 'updated_at', 'updated_by'],
   NILAI_B: ['id', 'penempatan_id', 'skor_1', 'skor_2', 'skor_3', 'skor_4', 'desk_1', 'desk_2', 'desk_3', 'desk_4', 'rata_rata', 'sakit', 'ijin', 'alpa', 'keterangan', 'locked', 'tgl_input', 'input_oleh', 'created_at', 'updated_at', 'updated_by'],
@@ -189,7 +189,7 @@ function doPost(e) {
     var lock = LockService.getScriptLock();
     var writeActions = [
       'gantiPassword', 'updateProfilGuru', 'resetPasswordGuru', 'saveSiswa', 'deleteSiswa', 'importSiswa',
-      'saveDudika', 'deleteDudika', 'savePenempatan', 'batchPenempatan', 'deletePenempatan',
+      'saveDudika', 'updateInstrukturDudika', 'deleteDudika', 'savePenempatan', 'batchPenempatan', 'deletePenempatan',
       'saveNilaiA', 'saveNilaiB', 'saveNilaiC', 'lockNilai', 'saveSetting',
       'saveProgram', 'saveTP', 'manageUser', 'manageGuru', 'seedSampleData', 'seedDataDKV',
       'clearSampleData', 'archiveYear'
@@ -221,6 +221,8 @@ function doPost(e) {
           return jsonOut_(handleImportSiswa_(session, payload));
         case 'saveDudika':
           return jsonOut_(handleSaveDudika_(session, payload));
+        case 'updateInstrukturDudika':
+          return jsonOut_(handleUpdateInstrukturDudika_(session, payload));
         case 'deleteDudika':
           return jsonOut_(handleDeleteDudika_(session, payload));
         case 'savePenempatan':
@@ -361,6 +363,11 @@ function upsertRow_(sheetName, keyCol, keyVal, dataObj, actor) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(sheetName);
   var headers = SHEETS[sheetName];
+  var lastCol = sheet.getLastColumn();
+  if (lastCol > 0 && lastCol < headers.length) {
+    var missingHeaders = headers.slice(lastCol);
+    sheet.getRange(1, lastCol + 1, 1, missingHeaders.length).setValues([missingHeaders]).setFontWeight('bold').setBackground('#e2e8f0');
+  }
   var rows = getRows_(sheetName);
   var now = new Date().toISOString();
   var existing = null;
@@ -375,7 +382,7 @@ function upsertRow_(sheetName, keyCol, keyVal, dataObj, actor) {
     if (h === 'updated_at') return now;
     if (h === 'updated_by') return actor || 'system';
     if (dataObj[h] !== undefined) return dataObj[h];
-    return existing ? existing[h] : '';
+    return existing ? (existing[h] !== undefined ? existing[h] : '') : '';
   });
   if (existing) {
     sheet.getRange(existing._row, 1, 1, headers.length).setValues([rowValues]);
@@ -869,10 +876,33 @@ function handleSaveDudika_(session, payload) {
   upsertRow_('DUDIKA', 'id', id, {
     id: id, nama_tempat: payload.nama_tempat, alamat: payload.alamat || '',
     bidang_usaha: payload.bidang_usaha || '', instruktur_nama: payload.instruktur_nama || '',
+    instruktur_nip: String(payload.instruktur_nip || '').trim(),
     instruktur_jabatan: payload.instruktur_jabatan || '', instruktur_telp: payload.instruktur_telp || '',
     user_id_instruktur: payload.user_id_instruktur || '', aktif: payload.aktif !== false
   }, session.user.nama);
   return { ok: true, message: 'Data DUDIKA tersimpan.' };
+}
+
+function handleUpdateInstrukturDudika_(session, payload) {
+  if (session.user.peran === 'siswa') return { ok: false, message: 'Akses ditolak.' };
+  var dudikaId = String(payload.dudika_id || '').trim();
+  if (!dudikaId) return { ok: false, message: 'ID DUDIKA wajib diisi.' };
+  var dudika = getRows_('DUDIKA').filter(function (d) { return d.id === dudikaId; })[0];
+  if (!dudika) return { ok: false, message: 'Data tempat PKL (DUDIKA) tidak ditemukan.' };
+  if (session.user.peran === 'guru' && session.user.guru_id) {
+    var allowed = getRows_('PENEMPATAN').some(function (p) {
+      return p.dudika_id === dudikaId && p.guru_id === session.user.guru_id;
+    });
+    if (!allowed) return { ok: false, message: 'Anda hanya dapat memperbarui NIP Instruktur untuk tempat PKL siswa bimbingan Anda.' };
+  }
+  var nextNip = String(payload.instruktur_nip || '').trim();
+  var patch = { instruktur_nip: nextNip };
+  if (payload.instruktur_nama !== undefined && String(payload.instruktur_nama).trim()) {
+    patch.instruktur_nama = String(payload.instruktur_nama).trim();
+  }
+  upsertRow_('DUDIKA', 'id', dudikaId, patch, session.user.nama);
+  appendLog_(session.user.nama, 'UBAH_NIP_INSTRUKTUR', dudika.nama_tempat, 'NIP Instruktur: ' + (nextNip || '(kosong)'));
+  return { ok: true, message: 'NIP Instruktur DUDI berhasil disimpan dan tersinkron ke panel Admin.' };
 }
 
 function handleDeleteDudika_(session, payload) {
@@ -1061,25 +1091,41 @@ function handleSeedDataDKV_(session) {
     }
   });
 
-  // 2. DUDIKA DKV unik (22 tempat PKL)
+  // 2. DUDIKA DKV unik per pasangan (nama_tempat, pembimbing_dudi)
   var existingDudis = getRows_('DUDIKA');
-  var dudByName = {};
+  var makeKey = function (n, inst) {
+    return String(n || '').trim().toUpperCase() + '||' + String(inst || '').trim().toUpperCase();
+  };
+  var dudByPair = {};
+  var usedDudIds = {};
   existingDudis.forEach(function (d) {
-    dudByName[String(d.nama_tempat || '').trim().toUpperCase()] = d.id;
+    dudByPair[makeKey(d.nama_tempat, d.instruktur_nama)] = d.id;
   });
-  var dudIdx = 1;
+  var dudIdx = existingDudis.length + 1;
   dkvRecords.forEach(function (r) {
-    var key = String(r.dudi || '').trim().toUpperCase();
-    if (!dudByName[key]) {
-      var did = 'DUD-DKV-' + String(dudIdx < 10 ? '0' + dudIdx : dudIdx);
-      dudIdx++;
+    var instName = String(r.pembimbing_dudi || ('Instruktur ' + r.dudi)).trim();
+    var pKey = makeKey(r.dudi, instName);
+    if (!dudByPair[pKey]) {
+      var legacy = existingDudis.filter(function (d) {
+        if (usedDudIds[d.id]) return false;
+        var dn = String(d.nama_tempat || '').trim().toUpperCase();
+        var rn = String(r.dudi || '').trim().toUpperCase();
+        return dn === rn || (rn === 'RENDER PRODUCTION' && dn === 'PERC. RENDER');
+      })[0];
+      var did = legacy ? legacy.id : ('DUD-DKV-' + String(dudIdx < 10 ? '0' + dudIdx : dudIdx));
+      if (!legacy) dudIdx++;
+      usedDudIds[did] = true;
       upsertRow_('DUDIKA', 'id', did, {
-        id: did, nama_tempat: r.dudi.trim(), alamat: (r.kota_kab || 'KOTA') + ', Gorontalo',
-        bidang_usaha: r.proyek || '', instruktur_nama: 'Instruktur ' + r.dudi.trim(),
-        instruktur_jabatan: 'Instruktur Dunia Kerja', instruktur_telp: '',
+        id: did, nama_tempat: r.dudi.trim(), alamat: (legacy && legacy.alamat) || ((r.kota_kab || 'KOTA') + ', Gorontalo'),
+        bidang_usaha: r.proyek || '', instruktur_nama: instName,
+        instruktur_nip: (legacy && legacy.instruktur_nip) || '',
+        instruktur_jabatan: (legacy && legacy.instruktur_jabatan) || 'Instruktur Dunia Kerja',
+        instruktur_telp: (legacy && legacy.instruktur_telp) || '',
         aktif: true, is_sample: false
       }, session.user.nama);
-      dudByName[key] = did;
+      dudByPair[pKey] = did;
+    } else {
+      usedDudIds[dudByPair[pKey]] = true;
     }
   });
 
@@ -1092,8 +1138,8 @@ function handleSeedDataDKV_(session) {
     }
   });
   var existingPens = getRows_('PENEMPATAN');
-  var placedSiswa = {};
-  existingPens.forEach(function (p) { placedSiswa[p.siswa_id] = true; });
+  var penBySiswa = {};
+  existingPens.forEach(function (p) { penBySiswa[p.siswa_id] = p; });
 
   dkvRecords.forEach(function (r) {
     var noPad = String(r.no < 10 ? '00' + r.no : (r.no < 100 ? '0' + r.no : r.no));
@@ -1108,23 +1154,24 @@ function handleSeedDataDKV_(session) {
       }, session.user.nama);
       siswaByKey[nameKey] = sid;
     }
-    if (!placedSiswa[sid]) {
-      var pid = 'PEN-DKV-' + noPad;
-      upsertRow_('PENEMPATAN', 'id', pid, {
-        id: pid, siswa_id: sid,
-        dudika_id: dudByName[String(r.dudi || '').trim().toUpperCase()] || '',
-        guru_id: guruByName[String(r.pembimbing || '').trim().toUpperCase()] || '',
-        tgl_mulai: '2026-07-13', tgl_selesai: '2026-12-04',
-        tahun_ajaran: setting.tahun_ajaran, semester: setting.semester,
-        kota_kab: r.kota_kab || '', proyek: r.proyek || '',
-        keterangan_status: r.keterangan || '', is_sample: false
-      }, session.user.nama);
-      placedSiswa[sid] = true;
-    }
+    var exPen = penBySiswa[sid];
+    var pid = exPen ? exPen.id : ('PEN-DKV-' + noPad);
+    var instName = String(r.pembimbing_dudi || ('Instruktur ' + r.dudi)).trim();
+    upsertRow_('PENEMPATAN', 'id', pid, {
+      id: pid, siswa_id: sid,
+      dudika_id: dudByPair[makeKey(r.dudi, instName)] || '',
+      guru_id: guruByName[String(r.pembimbing || '').trim().toUpperCase()] || '',
+      tgl_mulai: (exPen && exPen.tgl_mulai) || '2026-07-13',
+      tgl_selesai: (exPen && exPen.tgl_selesai) || '2026-12-04',
+      tahun_ajaran: (exPen && exPen.tahun_ajaran) || setting.tahun_ajaran,
+      semester: (exPen && exPen.semester) || setting.semester,
+      kota_kab: r.kota_kab || '', proyek: r.proyek || '',
+      keterangan_status: r.keterangan || '', is_sample: false
+    }, session.user.nama);
   });
 
-  appendLog_(session.user.nama, 'SEED_DATA_DKV', 'DKV', '72 data siswa, tempat PKL, kelas & guru pembimbing DKV disinkronkan');
-  return { ok: true, message: '72 siswa DKV, 22 tempat PKL, dan 14 guru pembimbing berhasil dimuat ke Spreadsheet.' };
+  appendLog_(session.user.nama, 'SEED_DATA_DKV', 'DKV', '72 data siswa, tempat PKL, instruktur DUDI, pekerjaan/proyek & pembimbing DKV disinkronkan');
+  return { ok: true, message: '72 data PKL DKV beserta nama instruktur DUDI dan pekerjaan/proyek berhasil disinkronkan ke Spreadsheet.' };
 }
 
 function handleClearSampleData_(session) {

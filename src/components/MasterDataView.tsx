@@ -121,6 +121,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
         String(d.nama_tempat || '').toLowerCase().includes(q) ||
         String(d.alamat || '').toLowerCase().includes(q) ||
         String(d.instruktur_nama || '').toLowerCase().includes(q) ||
+        String(d.instruktur_nip || '').toLowerCase().includes(q) ||
         String(d.bidang_usaha || '').toLowerCase().includes(q)
       );
     });
@@ -758,6 +759,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                     alamat: '',
                     bidang_usaha: '',
                     instruktur_nama: '',
+                    instruktur_nip: '',
                     instruktur_jabatan: '',
                     instruktur_telp: '',
                     aktif: true,
@@ -795,9 +797,16 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                       <td className="px-4 py-3 text-slate-700">{d.bidang_usaha || '—'}</td>
                       <td className="px-4 py-3">
                         <div className="text-slate-900">{d.instruktur_nama || '—'}</div>
-                        <div className="text-xs text-slate-500">
-                          {[d.instruktur_jabatan, d.instruktur_telp].filter(Boolean).join(' · ')}
-                        </div>
+                        {d.instruktur_nip && (
+                          <div className="text-xs font-mono text-slate-600">
+                            NIP. {d.instruktur_nip}
+                          </div>
+                        )}
+                        {(d.instruktur_jabatan || d.instruktur_telp) && (
+                          <div className="text-xs text-slate-500">
+                            {[d.instruktur_jabatan, d.instruktur_telp].filter(Boolean).join(' · ')}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-mono tabular-nums text-xs text-slate-700">
                         {jmlSiswa} siswa
@@ -1380,7 +1389,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                 />
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Nama Instruktur (Opsional)
@@ -1393,6 +1402,20 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   }
                   placeholder="Nama instruktur DUDIKA"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  NIP Instruktur DUDI (Jika ada)
+                </label>
+                <input
+                  type="text"
+                  value={dudikaModal.instruktur_nip || ''}
+                  onChange={(e) =>
+                    setDudikaModal({ ...dudikaModal, instruktur_nip: e.target.value })
+                  }
+                  placeholder="Kosongkan jika tidak ada"
+                  className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg"
                 />
               </div>
               <div>

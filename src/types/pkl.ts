@@ -107,6 +107,7 @@ export interface Dudika {
   alamat: string;
   bidang_usaha: string;
   instruktur_nama: string;
+  instruktur_nip?: string;
   instruktur_jabatan: string;
   instruktur_telp: string;
   user_id_instruktur?: string;

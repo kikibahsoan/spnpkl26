@@ -52,13 +52,17 @@ const BlokIdentitas: React.FC<{ bundle: RaportBundle; includeProgram: boolean }>
   }
   rows.push(
     ['Tempat PKL', dudika.nama_tempat],
+    ['Pekerjaan / Proyek', penempatan.proyek || dudika.bidang_usaha || '................................'],
     [
       'Tanggal PKL',
       `Mulai: ${formatTanggalID(penempatan.tgl_mulai)}   Selesai: ${formatTanggalID(penempatan.tgl_selesai)}`,
     ],
-    ['Nama Instruktur Dunia Kerja', dudika.instruktur_nama || '................................'],
-    ['Nama Guru Pembimbing', guru?.nama || '................................']
+    ['Nama Instruktur Dunia Kerja', dudika.instruktur_nama || '................................']
   );
+  if (dudika.instruktur_nip && dudika.instruktur_nip.trim()) {
+    rows.push(['NIP Instruktur Dunia Kerja', dudika.instruktur_nip.trim()]);
+  }
+  rows.push(['Nama Guru Pembimbing', guru?.nama || '................................']);
 
   return (
     <table className="mb-3" style={{ fontSize: '11.5pt', lineHeight: 1.32 }}>
@@ -178,6 +182,7 @@ export const DokumenNilaiA: React.FC<{ bundle: RaportBundle }> = ({ bundle }) =>
             <div className="font-bold underline">
               ({guru?.nama || '................................'})
             </div>
+            {guru?.nip && <div>NIP. {guru.nip}</div>}
           </div>
           <div>
             <div>Instruktur Dunia Kerja</div>
@@ -185,6 +190,9 @@ export const DokumenNilaiA: React.FC<{ bundle: RaportBundle }> = ({ bundle }) =>
             <div className="font-bold underline">
               ({dudika.instruktur_nama || '................................'})
             </div>
+            {dudika.instruktur_nip && dudika.instruktur_nip.trim() && (
+              <div>NIP. {dudika.instruktur_nip.trim()}</div>
+            )}
           </div>
         </div>
       </div>
@@ -282,6 +290,7 @@ export const DokumenNilaiB: React.FC<{ bundle: RaportBundle }> = ({ bundle }) =>
             <div className="font-bold underline">
               ({guru?.nama || '................................'})
             </div>
+            {guru?.nip && <div>NIP. {guru.nip}</div>}
           </div>
           <div>
             <div>Instruktur Dunia Kerja</div>
@@ -289,6 +298,9 @@ export const DokumenNilaiB: React.FC<{ bundle: RaportBundle }> = ({ bundle }) =>
             <div className="font-bold underline">
               ({dudika.instruktur_nama || '................................'})
             </div>
+            {dudika.instruktur_nip && dudika.instruktur_nip.trim() && (
+              <div>NIP. {dudika.instruktur_nip.trim()}</div>
+            )}
           </div>
         </div>
       </div>

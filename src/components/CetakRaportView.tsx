@@ -3,8 +3,10 @@ import {
   AlertTriangle,
   FileStack,
   FileText,
+  Loader2,
   Lock,
   Printer,
+  Save,
   Users,
 } from 'lucide-react';
 import { AuthSession, FullAppData, NavSection, RaportBundle } from '../types/pkl';
@@ -49,6 +51,8 @@ export const CetakRaportView: React.FC<CetakRaportViewProps> = ({
   const [filterKelas, setFilterKelas] = useState('');
   const [selectedPenId, setSelectedPenId] = useState(initialPenempatanId || '');
   const [locking, setLocking] = useState(false);
+  const [nipInstrukturInput, setNipInstrukturInput] = useState('');
+  const [savingInstrukturNip, setSavingInstrukturNip] = useState(false);
 
   useEffect(() => {
     if (initialPenempatanId) setSelectedPenId(initialPenempatanId);
@@ -119,6 +123,69 @@ export const CetakRaportView: React.FC<CetakRaportViewProps> = ({
     () => bundles.find((b) => b.penempatan.id === selectedPenId) || null,
     [bundles, selectedPenId]
   );
+
+  useEffect(() => {
+    setNipInstrukturInput(activeBundle?.dudika.instruktur_nip || '');
+  }, [activeBundle?.dudika.id, activeBundle?.dudika.instruktur_nip]);
+
+  const handleSaveInstrukturNip = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeBundle) return;
+    const cleanNip = nipInstrukturInput.trim();
+    setSavingInstrukturNip(true);
+
+    let res = await callApi<FullAppData>(
+      'updateInstrukturDudika',
+      {
+        dudika_id: activeBundle.dudika.id,
+        instruktur_nip: cleanNip,
+      },
+      session.token
+    );
+
+    if (!res.ok && res.message?.toLowerCase().includes('tidak dikenal')) {
+      if (session.user.peran === 'admin') {
+        res = await callApi<FullAppData>(
+          'saveDudika',
+          {
+            ...activeBundle.dudika,
+            instruktur_nip: cleanNip,
+          } as Record<string, unknown>,
+          session.token
+        );
+      } else {
+        setSavingInstrukturNip(false);
+        onNotify(
+          'error',
+          'Server Apps Script perlu diperbarui terlebih dahulu. Minta Admin menyalin & deploy ulang Code.gs terbaru dari menu Pengaturan.'
+        );
+        return;
+      }
+    }
+
+    setSavingInstrukturNip(false);
+    if (!res.ok) {
+      onNotify('error', res.message || 'Gagal menyimpan NIP Instruktur DUDI.');
+      return;
+    }
+
+    if (res.data) {
+      onDataUpdated(res.data);
+    } else {
+      onDataUpdated({
+        ...data,
+        dudikas: data.dudikas.map((d) =>
+          d.id === activeBundle.dudika.id ? { ...d, instruktur_nip: cleanNip } : d
+        ),
+      });
+    }
+    onNotify(
+      'success',
+      cleanNip
+        ? 'NIP Instruktur DUDI berhasil disimpan dan tampil di Raport PKL serta Panel Admin.'
+        : 'NIP Instruktur DUDI telah dikosongkan dan diperbarui.'
+    );
+  };
 
   const handleLockAllForStudent = async () => {
     if (!activeBundle) return;
@@ -253,6 +320,46 @@ export const CetakRaportView: React.FC<CetakRaportViewProps> = ({
               </div>
             )}
           </div>
+
+          {/* Input NIP Instruktur DUDI (Jika ada) untuk Guru / Kaprog / Admin */}
+          {!isMassal && activeBundle && session.user.peran !== 'siswa' && (
+            <form
+              onSubmit={handleSaveInstrukturNip}
+              className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg flex flex-col lg:flex-row lg:items-end justify-between gap-3"
+            >
+              <div className="flex-1 min-w-0">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  NIP Instruktur DUDI (Jika ada)
+                </label>
+                <p className="text-[11px] text-slate-500 mb-2">
+                  Instruktur:{' '}
+                  <span className="font-semibold text-slate-800">
+                    {activeBundle.dudika.instruktur_nama || 'Belum diisi'}
+                  </span>{' '}
+                  · {activeBundle.dudika.nama_tempat} (otomatis tersimpan ke Panel Admin &amp; Raport)
+                </p>
+                <input
+                  type="text"
+                  value={nipInstrukturInput}
+                  onChange={(e) => setNipInstrukturInput(e.target.value)}
+                  placeholder="Kosongkan jika instruktur tidak memiliki NIP"
+                  className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/25 focus:border-[#0F4C81]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingInstrukturNip}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] disabled:opacity-60 rounded-lg whitespace-nowrap shrink-0 h-[38px]"
+              >
+                {savingInstrukturNip ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                <span>{savingInstrukturNip ? 'Menyimpan...' : 'Simpan NIP Instruktur'}</span>
+              </button>
+            </form>
+          )}
 
           {/* Missing component warning with direct input links (Section 8.5) */}
           {!isMassal && activeBundle && !activeBundle.rekap.lengkap && (

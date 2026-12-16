@@ -1,5 +1,5 @@
 import { FullAppData } from '../types/pkl';
-import { DKV_GURU_LIST, DKV_RAW_RECORDS } from '../data/dkvData';
+import { DKV_GURU_LIST, DKV_RAW_RECORDS, makeDudiKey } from '../data/dkvData';
 import { callApi } from './api';
 
 export interface SyncDkvResult {
@@ -9,8 +9,8 @@ export interface SyncDkvResult {
 }
 
 /**
- * Menyinkronkan seluruh 72 data resmi PKL DKV (14 Guru Pembimbing, 22 Tempat PKL / DUDIKA,
- * 72 Siswa kelas XII DKV 1 & XII DKV 2, dan 72 Penempatan PKL) secara idempoten.
+ * Menyinkronkan seluruh 72 data resmi PKL DKV (14 Guru Pembimbing, 25 entri Tempat PKL / Instruktur DUDIKA,
+ * 72 Siswa kelas XII DKV 1 & XII DKV 2, serta 72 Penempatan PKL beserta Pekerjaan/Proyek) secara idempoten.
  */
 export async function syncDkvDataToBackend(
   currentData: FullAppData,
@@ -27,7 +27,7 @@ export async function syncDkvDataToBackend(
       data: fastRes.data,
       message:
         fastRes.message ||
-        'Seluruh 72 siswa DKV, 22 tempat PKL, kelas, dan 14 guru pembimbing berhasil disinkronkan.',
+        'Seluruh 72 data PKL DKV (siswa, tempat PKL, instruktur DUDI, pekerjaan/proyek, dan pembimbing) berhasil disinkronkan.',
     };
   }
 
@@ -56,30 +56,61 @@ export async function syncDkvDataToBackend(
       );
     }
 
-    // 2b. Tempat PKL / DUDIKA DKV unik (22 tempat)
-    const uniqueDudis: Array<{ nama: string; kota_kab: string; proyek: string }> = [];
-    const seenKey = new Set<string>();
+    // 2b. Tempat PKL / DUDIKA DKV unik per pasangan (nama_tempat, instruktur_nama)
+    const uniquePairs: Array<{
+      nama: string;
+      kota_kab: string;
+      proyek: string;
+      instruktur: string;
+    }> = [];
+    const seenPair = new Set<string>();
     for (const r of DKV_RAW_RECORDS) {
-      const key = r.dudi.trim().toUpperCase();
-      if (seenKey.has(key)) continue;
-      seenKey.add(key);
-      if (!currentData.dudikas.some((d) => d.nama_tempat.trim().toUpperCase() === key)) {
-        uniqueDudis.push({ nama: r.dudi.trim(), kota_kab: r.kota_kab, proyek: r.proyek });
-      }
+      const pairKey = makeDudiKey(r.dudi, r.pembimbing_dudi);
+      if (seenPair.has(pairKey)) continue;
+      seenPair.add(pairKey);
+      uniquePairs.push({
+        nama: r.dudi.trim(),
+        kota_kab: r.kota_kab,
+        proyek: r.proyek,
+        instruktur: r.pembimbing_dudi.trim(),
+      });
     }
-    for (let i = 0; i < uniqueDudis.length; i++) {
-      const d = uniqueDudis[i];
-      onProgress?.(`Menambahkan tempat PKL DKV (${i + 1}/${uniqueDudis.length}): ${d.nama}`);
-      const id = `DUD-DKV-${String(i + 1).padStart(2, '0')}`;
+
+    const usedExistingIds = new Set<string>();
+    let nextNewIdx = currentData.dudikas.length + 1;
+    for (let i = 0; i < uniquePairs.length; i++) {
+      const item = uniquePairs[i];
+      const pairKey = makeDudiKey(item.nama, item.instruktur);
+      const exactMatch = currentData.dudikas.find(
+        (d) => makeDudiKey(d.nama_tempat, d.instruktur_nama || '') === pairKey
+      );
+      if (exactMatch) {
+        usedExistingIds.add(exactMatch.id);
+        continue;
+      }
+      // Cocokkan DUDIKA lama (termasuk PERC. RENDER -> RENDER PRODUCTION) yang belum dipakai
+      const legacyMatch = currentData.dudikas.find(
+        (d) =>
+          !usedExistingIds.has(d.id) &&
+          (d.nama_tempat.trim().toUpperCase() === item.nama.toUpperCase() ||
+            (item.nama.toUpperCase() === 'RENDER PRODUCTION' &&
+              d.nama_tempat.trim().toUpperCase() === 'PERC. RENDER'))
+      );
+
+      const id = legacyMatch ? legacyMatch.id : `DUD-DKV-${String(nextNewIdx++).padStart(2, '0')}`;
+      usedExistingIds.add(id);
+      onProgress?.(`Memperbarui tempat PKL & instruktur (${i + 1}/${uniquePairs.length}): ${item.nama}`);
       await callApi(
         'saveDudika',
         {
           id,
-          nama_tempat: d.nama,
-          alamat: `${d.kota_kab}, Gorontalo`,
-          bidang_usaha: d.proyek,
-          instruktur_nama: `Instruktur ${d.nama}`,
-          instruktur_jabatan: 'Instruktur Dunia Kerja',
+          nama_tempat: item.nama,
+          alamat: legacyMatch?.alamat || `${item.kota_kab}, Gorontalo`,
+          bidang_usaha: item.proyek,
+          instruktur_nama: item.instruktur,
+          instruktur_nip: legacyMatch?.instruktur_nip || '',
+          instruktur_jabatan: legacyMatch?.instruktur_jabatan || 'Instruktur Dunia Kerja',
+          instruktur_telp: legacyMatch?.instruktur_telp || '',
           aktif: true,
         },
         token,
@@ -87,7 +118,7 @@ export async function syncDkvDataToBackend(
       );
     }
 
-    // 2c. Siswa DKV (72 siswa, 1 batch call importSiswa)
+    // 2c. Siswa DKV (72 siswa)
     const existingSiswaNames = new Set(
       currentData.siswas
         .filter((s) => s.program_kode === 'DKV')
@@ -106,21 +137,22 @@ export async function syncDkvDataToBackend(
     }));
 
     if (siswaRows.length > 0) {
-      onProgress?.(`Menambahkan ${siswaRows.length} siswa DKV (XII DKV 1 & XII DKV 2)...`);
+      onProgress?.(`Menambahkan ${siswaRows.length} siswa DKV...`);
       await callApi('importSiswa', { rows: siswaRows }, token, { skipRefresh: true });
     }
 
-    // 2d. Ambil ID terbaru dari server untuk menyusun Penempatan PKL
-    onProgress?.('Memetakan penempatan siswa ke tempat PKL & guru pembimbing...');
+    // 2d. Ambil ID terbaru dari server untuk menyusun/memperbarui Penempatan PKL
+    onProgress?.('Memperbarui penempatan, instruktur DUDI, dan pekerjaan/proyek...');
     const fresh = await callApi<FullAppData>('getMaster', {}, token);
     if (!fresh.ok || !fresh.data) {
-      return { ok: false, message: fresh.message || 'Gagal memuat ulang data setelah impor siswa.' };
+      return { ok: false, message: fresh.message || 'Gagal memuat ulang data dari server.' };
     }
 
-    const guruMap = new Map(
-      fresh.data.gurus.map((g) => [g.nama.trim().toUpperCase(), g.id])
+    const guruMap = new Map(fresh.data.gurus.map((g) => [g.nama.trim().toUpperCase(), g.id]));
+    const dudByPair = new Map(
+      fresh.data.dudikas.map((d) => [makeDudiKey(d.nama_tempat, d.instruktur_nama || ''), d.id])
     );
-    const dudMap = new Map(
+    const dudByName = new Map(
       fresh.data.dudikas.map((d) => [d.nama_tempat.trim().toUpperCase(), d.id])
     );
     const siswaByNisn = new Map(fresh.data.siswas.map((s) => [String(s.nisn).trim(), s.id]));
@@ -129,29 +161,43 @@ export async function syncDkvDataToBackend(
         .filter((s) => s.program_kode === 'DKV')
         .map((s) => [s.nama.trim().toUpperCase(), s.id])
     );
-    const placedSet = new Set(fresh.data.penempatans.map((p) => p.siswa_id));
+    const penBySiswa = new Map(fresh.data.penempatans.map((p) => [p.siswa_id, p]));
 
-    const toPlace = DKV_RAW_RECORDS.map((r) => {
+    for (let i = 0; i < DKV_RAW_RECORDS.length; i++) {
+      const r = DKV_RAW_RECORDS[i];
       const nisn = `0085200${String(r.no).padStart(3, '0')}`;
       const sid = siswaByNisn.get(nisn) || siswaByName.get(r.nama.trim().toUpperCase()) || '';
-      return { r, sid };
-    }).filter(({ sid }) => Boolean(sid) && !placedSet.has(sid));
+      if (!sid) continue;
 
-    // Proses paralel terbatas (batch 4) agar cepat namun tetap aman terhadap LockService GAS
-    for (let i = 0; i < toPlace.length; i++) {
-      const { r, sid } = toPlace[i];
-      onProgress?.(`Menyimpan penempatan PKL DKV (${i + 1}/${toPlace.length}): ${r.nama}`);
+      const targetDudikaId =
+        dudByPair.get(makeDudiKey(r.dudi, r.pembimbing_dudi)) ||
+        dudByName.get(r.dudi.trim().toUpperCase()) ||
+        '';
+      const targetGuruId = guruMap.get(r.pembimbing.trim().toUpperCase()) || '';
+      const existingPen = penBySiswa.get(sid);
+
+      const needsSave =
+        !existingPen ||
+        existingPen.dudika_id !== targetDudikaId ||
+        existingPen.guru_id !== targetGuruId ||
+        (existingPen.kota_kab || '') !== r.kota_kab ||
+        (existingPen.proyek || '') !== r.proyek ||
+        (existingPen.keterangan_status || '') !== r.keterangan;
+
+      if (!needsSave) continue;
+
+      onProgress?.(`Memperbarui penempatan (${i + 1}/${DKV_RAW_RECORDS.length}): ${r.nama}`);
       await callApi(
         'savePenempatan',
         {
-          id: `PEN-DKV-${String(r.no).padStart(3, '0')}`,
+          id: existingPen?.id || `PEN-DKV-${String(r.no).padStart(3, '0')}`,
           siswa_id: sid,
-          dudika_id: dudMap.get(r.dudi.trim().toUpperCase()) || '',
-          guru_id: guruMap.get(r.pembimbing.trim().toUpperCase()) || '',
-          tgl_mulai: '2026-07-13',
-          tgl_selesai: '2026-12-04',
-          tahun_ajaran: fresh.data.setting.tahun_ajaran,
-          semester: fresh.data.setting.semester,
+          dudika_id: targetDudikaId,
+          guru_id: targetGuruId,
+          tgl_mulai: existingPen?.tgl_mulai || '2026-07-13',
+          tgl_selesai: existingPen?.tgl_selesai || '2026-12-04',
+          tahun_ajaran: existingPen?.tahun_ajaran || fresh.data.setting.tahun_ajaran,
+          semester: existingPen?.semester || fresh.data.setting.semester,
           kota_kab: r.kota_kab,
           proyek: r.proyek,
           keterangan_status: r.keterangan,
@@ -167,7 +213,8 @@ export async function syncDkvDataToBackend(
       return {
         ok: true,
         data: finalRes.data,
-        message: '72 siswa DKV, 22 tempat PKL, kelas, dan 14 guru pembimbing berhasil disinkronkan!',
+        message:
+          'Seluruh 72 data PKL DKV (nama instruktur DUDI, pekerjaan/proyek, dan penempatan) berhasil disinkronkan!',
       };
     }
     return {

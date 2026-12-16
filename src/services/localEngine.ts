@@ -25,7 +25,7 @@ import {
   generateAutoDeskripsi,
   isValidScore,
 } from '../utils/grading';
-import { DKV_GURU_LIST, DKV_RAW_RECORDS } from '../data/dkvData';
+import { DKV_GURU_LIST, DKV_RAW_RECORDS, makeDudiKey } from '../data/dkvData';
 
 const STORAGE_KEY = 'smkn2_pkl_db_v1';
 const SESSION_KEY = 'smkn2_pkl_sessions_v1';
@@ -253,15 +253,37 @@ async function populateDkvData(db: LocalDB, actor: string) {
     }
   }
 
-  // 2. DUDIKA Khusus DKV
-  const dudikaByName = new Map<string, string>();
-  let dudIdx = 1;
+  // 2. DUDIKA Khusus DKV unik per pasangan (nama_tempat, pembimbing_dudi)
+  const dudikaByPair = new Map<string, string>();
+  const usedDudIds = new Set<string>();
+  let dudIdx = db.dudikas.length + 1;
   for (const row of DKV_RAW_RECORDS) {
-    const key = row.dudi.trim().toUpperCase();
-    if (dudikaByName.has(key)) continue;
-    const existing = db.dudikas.find((d) => d.nama_tempat.trim().toUpperCase() === key);
-    if (existing) {
-      dudikaByName.set(key, existing.id);
+    const instName = row.pembimbing_dudi.trim();
+    const pairKey = makeDudiKey(row.dudi, instName);
+    if (dudikaByPair.has(pairKey)) continue;
+    const exact = db.dudikas.find(
+      (d) => makeDudiKey(d.nama_tempat, d.instruktur_nama || '') === pairKey
+    );
+    if (exact) {
+      dudikaByPair.set(pairKey, exact.id);
+      usedDudIds.add(exact.id);
+      continue;
+    }
+    const legacy = db.dudikas.find(
+      (d) =>
+        !usedDudIds.has(d.id) &&
+        (d.nama_tempat.trim().toUpperCase() === row.dudi.trim().toUpperCase() ||
+          (row.dudi.trim().toUpperCase() === 'RENDER PRODUCTION' &&
+            d.nama_tempat.trim().toUpperCase() === 'PERC. RENDER'))
+    );
+    if (legacy) {
+      legacy.nama_tempat = row.dudi.trim();
+      legacy.instruktur_nama = instName;
+      legacy.bidang_usaha = row.proyek;
+      legacy.updated_at = now;
+      legacy.updated_by = actor;
+      dudikaByPair.set(pairKey, legacy.id);
+      usedDudIds.add(legacy.id);
     } else {
       const id = `DUD-DKV-${String(dudIdx++).padStart(2, '0')}`;
       db.dudikas.push({
@@ -269,7 +291,8 @@ async function populateDkvData(db: LocalDB, actor: string) {
         nama_tempat: row.dudi.trim(),
         alamat: `${row.kota_kab}, Gorontalo`,
         bidang_usaha: row.proyek,
-        instruktur_nama: `Instruktur ${row.dudi.trim()}`,
+        instruktur_nama: instName,
+        instruktur_nip: '',
         instruktur_jabatan: 'Instruktur Dunia Kerja',
         instruktur_telp: '',
         aktif: true,
@@ -278,7 +301,8 @@ async function populateDkvData(db: LocalDB, actor: string) {
         updated_at: now,
         updated_by: actor,
       });
-      dudikaByName.set(key, id);
+      dudikaByPair.set(pairKey, id);
+      usedDudIds.add(id);
     }
   }
 
@@ -289,7 +313,12 @@ async function populateDkvData(db: LocalDB, actor: string) {
     const nisn = `0085200${String(row.no).padStart(3, '0')}`;
     const isDO = row.keterangan.trim().toUpperCase() === 'DO';
 
-    const existingSiswa = db.siswas.find((s) => s.id === sisId || s.nisn === nisn);
+    const existingSiswa = db.siswas.find(
+      (s) =>
+        s.id === sisId ||
+        s.nisn === nisn ||
+        (s.program_kode === 'DKV' && s.nama.trim().toUpperCase() === row.nama.trim().toUpperCase())
+    );
     if (!existingSiswa) {
       db.siswas.push({
         id: sisId,
@@ -305,16 +334,21 @@ async function populateDkvData(db: LocalDB, actor: string) {
         updated_at: now,
         updated_by: actor,
       });
+    } else {
+      existingSiswa.aktif = !isDO;
     }
 
     const penId = `PEN-DKV-${String(row.no).padStart(2, '0')}`;
     const targetSiswaId = existingSiswa?.id || sisId;
-    if (!db.penempatans.some((p) => p.id === penId || p.siswa_id === targetSiswaId)) {
+    const targetDudikaId = dudikaByPair.get(makeDudiKey(row.dudi, row.pembimbing_dudi)) || '';
+    const targetGuruId = guruByName.get(row.pembimbing.trim().toUpperCase()) || '';
+    const existingPen = db.penempatans.find((p) => p.id === penId || p.siswa_id === targetSiswaId);
+    if (!existingPen) {
       db.penempatans.push({
         id: penId,
         siswa_id: targetSiswaId,
-        dudika_id: dudikaByName.get(row.dudi.trim().toUpperCase()) || '',
-        guru_id: guruByName.get(row.pembimbing.trim().toUpperCase()) || '',
+        dudika_id: targetDudikaId,
+        guru_id: targetGuruId,
         tgl_mulai: '2026-07-13',
         tgl_selesai: '2026-12-04',
         tahun_ajaran: db.setting.tahun_ajaran,
@@ -327,6 +361,14 @@ async function populateDkvData(db: LocalDB, actor: string) {
         updated_at: now,
         updated_by: actor,
       });
+    } else {
+      existingPen.dudika_id = targetDudikaId;
+      existingPen.guru_id = targetGuruId;
+      existingPen.kota_kab = row.kota_kab;
+      existingPen.proyek = row.proyek;
+      existingPen.keterangan_status = row.keterangan;
+      existingPen.updated_at = now;
+      existingPen.updated_by = actor;
     }
   }
 
@@ -336,7 +378,7 @@ async function populateDkvData(db: LocalDB, actor: string) {
     actor,
     'MUAT_DATA_DKV',
     'PROGRAM DKV',
-    `${DKV_RAW_RECORDS.length} siswa DKV, ${DKV_GURU_LIST.length} guru pembimbing, dan ${dudikaByName.size} DUDIKA DKV dimuat.`
+    `${DKV_RAW_RECORDS.length} siswa DKV, ${DKV_GURU_LIST.length} guru pembimbing, dan ${dudikaByPair.size} entri DUDIKA DKV disinkronkan.`
   );
 }
 
@@ -1437,17 +1479,22 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
       }
       const id = payload.id || `DUD-${Date.now()}`;
       const idx = db.dudikas.findIndex((d) => d.id === id);
+      const prevDud = idx >= 0 ? db.dudikas[idx] : null;
       const rec: Dudika = {
         id,
         nama_tempat: String(payload.nama_tempat).trim(),
         alamat: String(payload.alamat || '').trim(),
         bidang_usaha: String(payload.bidang_usaha || '').trim(),
         instruktur_nama: String(payload.instruktur_nama || '').trim(),
+        instruktur_nip:
+          payload.instruktur_nip !== undefined
+            ? String(payload.instruktur_nip || '').trim()
+            : prevDud?.instruktur_nip || '',
         instruktur_jabatan: String(payload.instruktur_jabatan || '').trim(),
         instruktur_telp: String(payload.instruktur_telp || '').trim(),
         user_id_instruktur: String(payload.user_id_instruktur || ''),
         aktif: payload.aktif !== false,
-        created_at: idx >= 0 ? db.dudikas[idx].created_at : now,
+        created_at: prevDud ? prevDud.created_at : now,
         updated_at: now,
         updated_by: actor,
       };
@@ -1456,6 +1503,38 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
       pushLog(db, actor, 'SIMPAN_DUDIKA', rec.nama_tempat, rec.instruktur_nama);
       saveDB(db);
       return { ok: true, data: buildFilteredData(db, session), message: 'Data DUDIKA tersimpan.' };
+    }
+
+    case 'updateInstrukturDudika': {
+      if (role === 'siswa') return { ok: false, message: 'Akses ditolak.' };
+      const dudikaId = String(payload.dudika_id || '').trim();
+      const dud = db.dudikas.find((d) => d.id === dudikaId);
+      if (!dud) return { ok: false, message: 'Data tempat PKL (DUDIKA) tidak ditemukan.' };
+      if (role === 'guru' && session.user.guru_id) {
+        const allowed = db.penempatans.some(
+          (p) => p.dudika_id === dudikaId && p.guru_id === session.user.guru_id
+        );
+        if (!allowed) {
+          return {
+            ok: false,
+            message: 'Anda hanya dapat memperbarui NIP Instruktur untuk tempat PKL siswa bimbingan Anda.',
+          };
+        }
+      }
+      const nextNip = String(payload.instruktur_nip || '').trim();
+      dud.instruktur_nip = nextNip;
+      if (payload.instruktur_nama !== undefined && String(payload.instruktur_nama).trim()) {
+        dud.instruktur_nama = String(payload.instruktur_nama).trim();
+      }
+      dud.updated_at = now;
+      dud.updated_by = actor;
+      pushLog(db, actor, 'UBAH_NIP_INSTRUKTUR', dud.nama_tempat, `NIP Instruktur: ${nextNip || '(kosong)'}`);
+      saveDB(db);
+      return {
+        ok: true,
+        data: buildFilteredData(db, session),
+        message: 'NIP Instruktur DUDI berhasil disimpan dan tersinkron ke panel Admin.',
+      };
     }
 
     case 'deleteDudika': {
