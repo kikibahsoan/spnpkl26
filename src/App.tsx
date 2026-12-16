@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ClipboardCheck,
@@ -133,8 +133,12 @@ export default function App() {
     loadPublic();
   }, [loadPublic]);
 
+  const loadedTokenRef = useRef<string>('');
+
   useEffect(() => {
     if (session) {
+      if (loadedTokenRef.current === session.token) return;
+      loadedTokenRef.current = session.token;
       if (session.user.peran === 'kaprog' && session.user.program_kode) {
         setSelectedProgram(session.user.program_kode);
       } else {
@@ -142,6 +146,7 @@ export default function App() {
       }
       loadFullData(session, false);
     } else {
+      loadedTokenRef.current = '';
       setAppData(null);
     }
   }, [session, loadFullData]);
@@ -477,14 +482,40 @@ export default function App() {
                     setSession(updated);
                     setStoredSessionRaw(JSON.stringify(updated));
                   }}
-                  onNipUpdated={(nextNip) => {
+                  onProfileUpdated={({ nama, nip }) => {
                     const updated: AuthSession = {
                       ...session,
-                      user: { ...session.user, nip: nextNip },
+                      user: {
+                        ...session.user,
+                        nama,
+                        nip,
+                        username:
+                          session.user.peran === 'guru'
+                            ? nip || nama
+                            : session.user.username,
+                      },
                     };
                     setSession(updated);
                     setStoredSessionRaw(JSON.stringify(updated));
+                    setAppData((prev) => {
+                      if (!prev) return prev;
+                      if (session.user.peran === 'guru' && session.user.guru_id) {
+                        return {
+                          ...prev,
+                          gurus: prev.gurus.map((g) =>
+                            g.id === session.user.guru_id ? { ...g, nama, nip } : g
+                          ),
+                        };
+                      }
+                      return {
+                        ...prev,
+                        users: prev.users.map((u) =>
+                          u.id === session.user.id ? { ...u, nama, nip } : u
+                        ),
+                      };
+                    });
                     loadFullData(updated, true);
+                    loadPublic();
                   }}
                   onNotify={notify}
                 />

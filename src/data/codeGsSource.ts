@@ -447,14 +447,39 @@ function handleLoginGuru_(payload) {
 }
 
 function handleUpdateProfilGuru_(session, payload) {
-  var nextNip = String(payload.nip || '').trim();
-  if (session.user.peran === 'guru' && session.user.guru_id) {
-    upsertRow_('GURU', 'id', session.user.guru_id, { nip: nextNip }, session.user.nama);
-  } else {
-    upsertRow_('USERS', 'id', session.user.id, { nip: nextNip }, session.user.nama);
+  var nextNama = payload.nama !== undefined ? String(payload.nama || '').trim() : String(session.user.nama || '').trim();
+  var nextNip = payload.nip !== undefined ? String(payload.nip || '').trim() : String(session.user.nip || '').trim();
+  if (nextNama.length < 2) {
+    return { ok: false, message: 'Nama lengkap minimal 2 karakter.' };
   }
-  appendLog_(session.user.nama, 'UBAH_NIP', session.user.id, 'NIP diperbarui untuk laporan/raport');
-  return { ok: true, data: { nip: nextNip }, message: 'NIP untuk laporan dan raport berhasil disimpan.' };
+
+  if (session.user.peran === 'guru' && session.user.guru_id) {
+    var gurus = getRows_('GURU');
+    var dup = gurus.filter(function (g) {
+      return g.id !== session.user.guru_id &&
+        g.aktif !== false &&
+        String(g.aktif).toUpperCase() !== 'FALSE' &&
+        String(g.nama || '').trim().toLowerCase() === nextNama.toLowerCase();
+    })[0];
+    if (dup) {
+      return { ok: false, message: 'Nama guru "' + nextNama + '" sudah digunakan oleh akun guru lain.' };
+    }
+    upsertRow_('GURU', 'id', session.user.guru_id, { nama: nextNama, nip: nextNip }, nextNama);
+    session.user.nama = nextNama;
+    session.user.nip = nextNip;
+    session.user.username = nextNip || nextNama;
+  } else {
+    upsertRow_('USERS', 'id', session.user.id, { nama: nextNama, nip: nextNip }, nextNama);
+    session.user.nama = nextNama;
+    session.user.nip = nextNip;
+  }
+
+  if (session.token) {
+    CacheService.getScriptCache().put('SES_' + session.token, JSON.stringify(session), SESSION_TTL_SEC);
+  }
+
+  appendLog_(nextNama, 'UBAH_PROFIL', session.user.guru_id || session.user.id, 'Profil diperbarui: Nama=' + nextNama + ', NIP=' + (nextNip || '(kosong)'));
+  return { ok: true, data: { nama: nextNama, nip: nextNip }, message: 'Nama dan NIP berhasil disimpan.' };
 }
 
 function recordGuruFail_(guru) {

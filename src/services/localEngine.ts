@@ -1063,29 +1063,56 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
     }
 
     case 'updateProfilGuru': {
-      const nextNip = String(payload.nip || '').trim();
+      const nextNama =
+        payload.nama !== undefined
+          ? String(payload.nama || '').trim()
+          : String(session.user.nama || '').trim();
+      const nextNip =
+        payload.nip !== undefined
+          ? String(payload.nip || '').trim()
+          : String(session.user.nip || '').trim();
+
+      if (nextNama.length < 2) {
+        return { ok: false, message: 'Nama lengkap minimal 2 karakter.' };
+      }
+
       if (role === 'guru' && session.user.guru_id) {
         const guru = db.gurus.find((g) => g.id === session.user.guru_id);
         if (!guru) return { ok: false, message: 'Data guru tidak ditemukan.' };
+        const duplicate = db.gurus.find(
+          (g) =>
+            g.id !== guru.id &&
+            g.aktif &&
+            g.nama.trim().toLowerCase() === nextNama.toLowerCase()
+        );
+        if (duplicate) {
+          return { ok: false, message: `Nama guru "${nextNama}" sudah digunakan oleh akun guru lain.` };
+        }
+        guru.nama = nextNama;
         guru.nip = nextNip;
         guru.updated_at = now;
-        guru.updated_by = actor;
+        guru.updated_by = nextNama;
+        session.user.nama = nextNama;
         session.user.nip = nextNip;
+        session.user.username = nextNip || nextNama;
         saveSession(session);
-        pushLog(db, actor, 'UBAH_NIP_GURU', guru.nama, `NIP diperbarui: ${nextNip || '(kosong)'}`);
+        pushLog(db, nextNama, 'UBAH_PROFIL', guru.id, `Profil diperbarui: Nama=${nextNama}, NIP=${nextNip || '(kosong)'}`);
         saveDB(db);
-        return { ok: true, data: { nip: nextNip }, message: 'NIP untuk laporan dan raport berhasil disimpan.' };
+        return { ok: true, data: { nama: nextNama, nip: nextNip }, message: 'Nama dan NIP berhasil disimpan.' };
       }
       const user = db.users.find((u) => u.id === session.user.id);
       if (user) {
+        user.nama = nextNama;
         user.nip = nextNip;
         user.updated_at = now;
-        user.updated_by = actor;
+        user.updated_by = nextNama;
+        session.user.nama = nextNama;
         session.user.nip = nextNip;
         saveSession(session);
+        pushLog(db, nextNama, 'UBAH_PROFIL', user.id, `Profil diperbarui: Nama=${nextNama}, NIP=${nextNip || '(kosong)'}`);
         saveDB(db);
       }
-      return { ok: true, data: { nip: nextNip }, message: 'NIP berhasil disimpan.' };
+      return { ok: true, data: { nama: nextNama, nip: nextNip }, message: 'Profil berhasil disimpan.' };
     }
 
     case 'gantiPassword': {
