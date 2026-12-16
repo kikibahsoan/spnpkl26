@@ -1509,6 +1509,7 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
       }
       const id = payload.id || `PEN-${Date.now()}`;
       const idx = db.penempatans.findIndex((p) => p.id === id);
+      const prevRec = idx >= 0 ? db.penempatans[idx] : null;
       const rec: Penempatan = {
         id,
         siswa_id: payload.siswa_id,
@@ -1518,7 +1519,19 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
         tgl_selesai: payload.tgl_selesai || '',
         tahun_ajaran: ta,
         semester: sem,
-        created_at: idx >= 0 ? db.penempatans[idx].created_at : now,
+        kota_kab:
+          payload.kota_kab !== undefined
+            ? String(payload.kota_kab || '').trim()
+            : prevRec?.kota_kab || '',
+        proyek:
+          payload.proyek !== undefined
+            ? String(payload.proyek || '').trim()
+            : prevRec?.proyek || '',
+        keterangan_status:
+          payload.keterangan_status !== undefined
+            ? String(payload.keterangan_status || '').trim()
+            : prevRec?.keterangan_status || '',
+        created_at: prevRec ? prevRec.created_at : now,
         updated_at: now,
         updated_by: actor,
       };

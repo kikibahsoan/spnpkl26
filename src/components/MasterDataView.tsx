@@ -118,9 +118,10 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
     return data.dudikas.filter((d) => {
       if (!q) return true;
       return (
-        d.nama_tempat.toLowerCase().includes(q) ||
-        d.instruktur_nama.toLowerCase().includes(q) ||
-        d.bidang_usaha.toLowerCase().includes(q)
+        String(d.nama_tempat || '').toLowerCase().includes(q) ||
+        String(d.alamat || '').toLowerCase().includes(q) ||
+        String(d.instruktur_nama || '').toLowerCase().includes(q) ||
+        String(d.bidang_usaha || '').toLowerCase().includes(q)
       );
     });
   }, [data.dudikas, search]);
@@ -774,86 +775,94 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                 <tr>
-                  <th className="px-4 py-3">Nama Tempat PKL</th>
+                  <th className="px-4 py-3">Nama Tempat / Lokasi PKL</th>
                   <th className="px-4 py-3">Bidang Usaha</th>
                   <th className="px-4 py-3">Instruktur Dunia Kerja</th>
-                  <th className="px-4 py-3">Telepon</th>
+                  <th className="px-4 py-3">Siswa</th>
                   <th className="px-4 py-3">Status</th>
                   {isAdmin && <th className="px-4 py-3 text-right">Aksi</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredDudikas.map((d) => (
-                  <tr key={d.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900">{d.nama_tempat}</div>
-                      <div className="text-xs text-slate-500">{d.alamat}</div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{d.bidang_usaha || '—'}</td>
-                    <td className="px-4 py-3">
-                      <div className="text-slate-900">{d.instruktur_nama || '—'}</div>
-                      <div className="text-xs text-slate-500">{d.instruktur_jabatan}</div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-700">
-                      {d.instruktur_telp || '—'}
-                    </td>
-                    <td className="px-4 py-3 text-xs">
-                      <span className={d.aktif !== false ? 'text-emerald-700 font-medium' : 'text-slate-400'}>
-                        {d.aktif !== false ? 'Aktif' : 'Nonaktif'}
-                      </span>
-                    </td>
-                    {isAdmin && (
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setDudikaModal({ ...d })}
-                            className="p-1.5 text-slate-600 hover:text-[#0F4C81] hover:bg-sky-50 rounded-md"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setConfirmState({
-                                open: true,
-                                title: 'Hapus / Nonaktifkan DUDIKA',
-                                message: `Proses data "${d.nama_tempat}"? Jika sudah memiliki nilai PKL, status akan diubah menjadi nonaktif.`,
-                                danger: true,
-                                action: async () => {
-                                  const res = await callApi<FullAppData>(
-                                    'deleteDudika',
-                                    { id: d.id, mode: 'delete' },
-                                    session.token
-                                  );
-                                  if (!res.ok) {
-                                    const res2 = await callApi<FullAppData>(
-                                      'deleteDudika',
-                                      { id: d.id, mode: 'deactivate' },
-                                      session.token
-                                    );
-                                    if (res2.ok && res2.data) {
-                                      onDataUpdated(res2.data);
-                                      onNotify('info', 'DUDIKA memiliki nilai PKL sehingga dinonaktifkan.');
-                                      return;
-                                    }
-                                    onNotify('error', res.message || 'Gagal menghapus DUDIKA.');
-                                    return;
-                                  }
-                                  if (res.data) onDataUpdated(res.data);
-                                  onNotify('success', 'Data DUDIKA diperbarui.');
-                                },
-                              })
-                            }
-                            className="p-1.5 text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-md"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                {filteredDudikas.map((d) => {
+                  const jmlSiswa = data.penempatans.filter((p) => p.dudika_id === d.id).length;
+                  return (
+                    <tr key={d.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-slate-900">{d.nama_tempat}</div>
+                        <div className="text-xs text-slate-500">{d.alamat || 'Alamat belum diisi'}</div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">{d.bidang_usaha || '—'}</td>
+                      <td className="px-4 py-3">
+                        <div className="text-slate-900">{d.instruktur_nama || '—'}</div>
+                        <div className="text-xs text-slate-500">
+                          {[d.instruktur_jabatan, d.instruktur_telp].filter(Boolean).join(' · ')}
                         </div>
                       </td>
-                    )}
-                  </tr>
-                ))}
+                      <td className="px-4 py-3 font-mono tabular-nums text-xs text-slate-700">
+                        {jmlSiswa} siswa
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        <span className={d.aktif !== false ? 'text-emerald-700 font-medium' : 'text-slate-400'}>
+                          {d.aktif !== false ? 'Aktif' : 'Nonaktif'}
+                        </span>
+                      </td>
+                      {isAdmin && (
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setDudikaModal({ ...d })}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#0F4C81] bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-md whitespace-nowrap"
+                              title="Ubah tempat & lokasi PKL"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>Ubah Lokasi</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setConfirmState({
+                                  open: true,
+                                  title: 'Hapus / Nonaktifkan DUDIKA',
+                                  message: `Proses data "${d.nama_tempat}"? Jika sudah memiliki nilai PKL, status akan diubah menjadi nonaktif.`,
+                                  danger: true,
+                                  action: async () => {
+                                    const res = await callApi<FullAppData>(
+                                      'deleteDudika',
+                                      { id: d.id, mode: 'delete' },
+                                      session.token
+                                    );
+                                    if (!res.ok) {
+                                      const res2 = await callApi<FullAppData>(
+                                        'deleteDudika',
+                                        { id: d.id, mode: 'deactivate' },
+                                        session.token
+                                      );
+                                      if (res2.ok && res2.data) {
+                                        onDataUpdated(res2.data);
+                                        onNotify('info', 'DUDIKA memiliki nilai PKL sehingga dinonaktifkan.');
+                                        return;
+                                      }
+                                      onNotify('error', res.message || 'Gagal menghapus DUDIKA.');
+                                      return;
+                                    }
+                                    if (res.data) onDataUpdated(res.data);
+                                    onNotify('success', 'Data DUDIKA diperbarui.');
+                                  },
+                                })
+                              }
+                              className="p-1.5 text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-md"
+                              title="Hapus / Nonaktifkan DUDIKA"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -1359,11 +1368,14 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Alamat</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Alamat / Lokasi PKL
+                </label>
                 <input
                   type="text"
                   value={dudikaModal.alamat || ''}
                   onChange={(e) => setDudikaModal({ ...dudikaModal, alamat: e.target.value })}
+                  placeholder="Kota Gorontalo / Limboto / Alamat lengkap"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>
@@ -1371,16 +1383,15 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nama Instruktur
+                  Nama Instruktur (Opsional)
                 </label>
                 <input
                   type="text"
-                  required
                   value={dudikaModal.instruktur_nama || ''}
                   onChange={(e) =>
                     setDudikaModal({ ...dudikaModal, instruktur_nama: e.target.value })
                   }
-                  placeholder="Yoce Pateda, SE"
+                  placeholder="Nama instruktur DUDIKA"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>

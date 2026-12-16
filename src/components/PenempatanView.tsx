@@ -6,6 +6,7 @@ import {
   Layers,
   List,
   Loader2,
+  MapPin,
   Pencil,
   Plus,
   Search,
@@ -13,7 +14,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { AuthSession, FullAppData, Penempatan } from '../types/pkl';
+import { AuthSession, Dudika, FullAppData, Penempatan } from '../types/pkl';
 import { callApi } from '../services/api';
 import { syncDkvDataToBackend } from '../services/syncDkv';
 import { formatTanggalID } from '../utils/grading';
@@ -42,6 +43,15 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
 
   // Single modal
   const [modalPen, setModalPen] = useState<Partial<Penempatan> | null>(null);
+  // Inline new DUDIKA creation inside single placement modal
+  const [addingNewLocation, setAddingNewLocation] = useState(false);
+  const [newLocNama, setNewLocNama] = useState('');
+  const [newLocAlamat, setNewLocAlamat] = useState('');
+  const [newLocInstruktur, setNewLocInstruktur] = useState('');
+
+  // Direct DUDIKA location edit modal (from Grouped view)
+  const [dudikaEditModal, setDudikaEditModal] = useState<Partial<Dudika> | null>(null);
+
   // Batch modal
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchSiswaIds, setBatchSiswaIds] = useState<string[]>([]);
@@ -97,12 +107,19 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
   const groupedByDudika = useMemo(() => {
     const map = new Map<
       string,
-      { dudikaName: string; alamat: string; instruktur: string; items: typeof enriched }
+      {
+        dudika: Dudika | null;
+        dudikaName: string;
+        alamat: string;
+        instruktur: string;
+        items: typeof enriched;
+      }
     >();
     enriched.forEach((row) => {
       const key = row.p.dudika_id || 'NONE';
       if (!map.has(key)) {
         map.set(key, {
+          dudika: row.dudika || null,
           dudikaName: row.dudika?.nama_tempat || 'Belum Ditentukan',
           alamat: row.dudika?.alamat || '',
           instruktur: row.dudika?.instruktur_nama || '—',
@@ -114,6 +131,18 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
     return Array.from(map.entries());
   }, [enriched]);
 
+  const openPlacementModal = (initial: Partial<Penempatan>) => {
+    setAddingNewLocation(false);
+    setNewLocNama('');
+    setNewLocAlamat('');
+    setNewLocInstruktur('');
+    setModalPen({
+      ...initial,
+      tgl_mulai: initial.tgl_mulai || '2026-07-13',
+      tgl_selesai: initial.tgl_selesai || '2026-12-04',
+    });
+  };
+
   const handleSaveSingle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!modalPen) return;
@@ -121,10 +150,52 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
       onNotify('error', 'Tanggal selesai tidak boleh sebelum tanggal mulai.');
       return;
     }
+
+    let targetDudikaId = modalPen.dudika_id || '';
     setBusy(true);
+
+    if (addingNewLocation) {
+      const cleanName = newLocNama.trim();
+      if (!cleanName) {
+        setBusy(false);
+        onNotify('error', 'Nama tempat lokasi PKL baru wajib diisi.');
+        return;
+      }
+      const createdId = `DUD-${Date.now()}`;
+      const createRes = await callApi<FullAppData>(
+        'saveDudika',
+        {
+          id: createdId,
+          nama_tempat: cleanName,
+          alamat: newLocAlamat.trim(),
+          bidang_usaha: '',
+          instruktur_nama: newLocInstruktur.trim(),
+          instruktur_jabatan: '',
+          instruktur_telp: '',
+          aktif: true,
+        },
+        session.token
+      );
+      if (!createRes.ok) {
+        setBusy(false);
+        onNotify('error', createRes.message || 'Gagal menambahkan lokasi PKL baru.');
+        return;
+      }
+      targetDudikaId = createdId;
+    }
+
+    if (!targetDudikaId) {
+      setBusy(false);
+      onNotify('error', 'Pilih tempat lokasi PKL (DUDIKA) terlebih dahulu.');
+      return;
+    }
+
     const res = await callApi<FullAppData>(
       'savePenempatan',
-      modalPen as Record<string, unknown>,
+      {
+        ...(modalPen as Record<string, unknown>),
+        dudika_id: targetDudikaId,
+      },
       session.token
     );
     setBusy(false);
@@ -134,7 +205,31 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
     }
     onDataUpdated(res.data);
     setModalPen(null);
-    onNotify('success', res.message || 'Penempatan tersimpan.');
+    setAddingNewLocation(false);
+    onNotify('success', 'Tempat lokasi PKL dan penempatan berhasil diperbarui.');
+  };
+
+  const handleSaveDudikaDetail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dudikaEditModal) return;
+    if (!String(dudikaEditModal.nama_tempat || '').trim()) {
+      onNotify('error', 'Nama tempat PKL wajib diisi.');
+      return;
+    }
+    setBusy(true);
+    const res = await callApi<FullAppData>(
+      'saveDudika',
+      dudikaEditModal as Record<string, unknown>,
+      session.token
+    );
+    setBusy(false);
+    if (!res.ok || !res.data) {
+      onNotify('error', res.message || 'Gagal memperbarui lokasi PKL.');
+      return;
+    }
+    onDataUpdated(res.data);
+    setDudikaEditModal(null);
+    onNotify('success', 'Detail tempat lokasi PKL berhasil diperbarui.');
   };
 
   const handleSaveBatch = async (e: React.FormEvent) => {
@@ -247,7 +342,7 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
             <button
               type="button"
               onClick={() =>
-                setModalPen({
+                openPlacementModal({
                   siswa_id: unplacedSiswas[0]?.id || '',
                   dudika_id: data.dudikas[0]?.id || '',
                   guru_id: data.gurus[0]?.id || '',
@@ -388,18 +483,21 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
                       </td>
                       {isAdmin && (
                         <td className="px-4 py-3 text-right">
-                          <div className="inline-flex items-center gap-1">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setModalPen({ ...p })}
-                              className="p-1.5 text-slate-600 hover:text-[#0F4C81] hover:bg-sky-50 rounded-md"
+                              onClick={() => openPlacementModal({ ...p })}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#0F4C81] bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-md whitespace-nowrap"
+                              title="Ubah tempat lokasi PKL, pembimbing, atau tanggal"
                             >
-                              <Pencil className="w-4 h-4" />
+                              <MapPin className="w-3.5 h-3.5" />
+                              <span>Ubah Lokasi</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(p.id)}
                               className="p-1.5 text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-md"
+                              title="Hapus penempatan"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -424,18 +522,32 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
               className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col"
             >
               <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-[#0F4C81] shrink-0" />
-                    <span>{group.dudikaName}</span>
+                    <span className="truncate">{group.dudikaName}</span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Instruktur: {group.instruktur} · {group.alamat}
+                    Instruktur: {group.instruktur}
+                    {group.alamat ? ` · ${group.alamat}` : ''}
                   </p>
                 </div>
-                <span className="text-xs font-mono tabular-nums font-semibold text-slate-700">
-                  {group.items.length} siswa
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs font-mono tabular-nums font-semibold text-slate-700">
+                    {group.items.length} siswa
+                  </span>
+                  {isAdmin && group.dudika && (
+                    <button
+                      type="button"
+                      onClick={() => setDudikaEditModal({ ...group.dudika! })}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#0F4C81] bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-md whitespace-nowrap"
+                      title="Ubah nama atau alamat lokasi PKL ini"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      <span>Edit Lokasi</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               <ul className="mt-3 divide-y divide-slate-100 text-sm">
@@ -447,9 +559,22 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
                         {siswa?.kelas} · Pembimbing: {guru?.nama || 'Belum ditentukan'}
                       </p>
                     </div>
-                    <div className="text-[11px] text-slate-500 font-mono tabular-nums whitespace-nowrap flex items-center gap-1">
-                      <Calendar className="w-3 h-3" />
-                      <span>{p.tgl_mulai}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="text-[11px] text-slate-500 font-mono tabular-nums whitespace-nowrap hidden sm:flex items-center gap-1">
+                        <Calendar className="w-3 h-3" />
+                        <span>{p.tgl_mulai}</span>
+                      </div>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => openPlacementModal({ ...p })}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-slate-700 bg-slate-50 hover:bg-sky-50 hover:text-[#0F4C81] border border-slate-200 rounded-md whitespace-nowrap"
+                          title="Pindah lokasi PKL siswa ini"
+                        >
+                          <MapPin className="w-3 h-3" />
+                          <span>Pindah</span>
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -464,11 +589,11 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
         <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveSingle}
-            className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-xl space-y-4"
+            className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">
-                {modalPen.id ? 'Ubah Penempatan PKL' : 'Tambah Penempatan PKL'}
+                {modalPen.id ? 'Ubah Tempat Lokasi & Penempatan PKL' : 'Tambah Penempatan PKL'}
               </h3>
               <button type="button" onClick={() => setModalPen(null)} className="text-slate-400">
                 <X className="w-5 h-5" />
@@ -494,24 +619,106 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Tempat PKL (DUDIKA)
-              </label>
-              <select
-                required
-                value={modalPen.dudika_id || ''}
-                onChange={(e) => setModalPen({ ...modalPen, dudika_id: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-              >
-                <option value="">-- Pilih DUDIKA --</option>
-                {data.dudikas
-                  .filter((d) => d.aktif !== false)
-                  .map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.nama_tempat} ({d.instruktur_nama})
-                    </option>
-                  ))}
-              </select>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Tempat Lokasi PKL (DUDIKA)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setAddingNewLocation((v) => !v)}
+                  className="text-xs font-semibold text-[#0F4C81] hover:underline"
+                >
+                  {addingNewLocation ? 'Pilih dari daftar yang ada' : '+ Buat Lokasi PKL Baru'}
+                </button>
+              </div>
+
+              {!addingNewLocation ? (
+                <select
+                  required
+                  value={modalPen.dudika_id || ''}
+                  onChange={(e) => setModalPen({ ...modalPen, dudika_id: e.target.value })}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="">-- Pilih Tempat Lokasi PKL --</option>
+                  {data.dudikas
+                    .filter((d) => d.aktif !== false || d.id === modalPen.dudika_id)
+                    .map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.nama_tempat}
+                        {d.alamat ? ` — ${d.alamat}` : d.instruktur_nama ? ` (${d.instruktur_nama})` : ''}
+                      </option>
+                    ))}
+                </select>
+              ) : (
+                <div className="p-3 bg-sky-50/70 border border-sky-200 rounded-lg space-y-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Nama Tempat PKL Baru *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newLocNama}
+                      onChange={(e) => setNewLocNama(e.target.value)}
+                      placeholder="Contoh: Studio Kreatif Gorontalo"
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Alamat / Lokasi (Opsional)
+                      </label>
+                      <input
+                        type="text"
+                        value={newLocAlamat}
+                        onChange={(e) => setNewLocAlamat(e.target.value)}
+                        placeholder="Kota Gorontalo / Alamat"
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Nama Instruktur (Opsional)
+                      </label>
+                      <input
+                        type="text"
+                        value={newLocInstruktur}
+                        onChange={(e) => setNewLocInstruktur(e.target.value)}
+                        placeholder="Nama instruktur DUDIKA"
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Wilayah / Kota-Kabupaten
+                </label>
+                <input
+                  type="text"
+                  value={modalPen.kota_kab || ''}
+                  onChange={(e) => setModalPen({ ...modalPen, kota_kab: e.target.value })}
+                  placeholder="Contoh: KOTA, LIMBOTO, BONE BOLANGO"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Proyek / Bidang PKL
+                </label>
+                <input
+                  type="text"
+                  value={modalPen.proyek || ''}
+                  onChange={(e) => setModalPen({ ...modalPen, proyek: e.target.value })}
+                  placeholder="Contoh: DESAIN DAN PRODUKSI BALIHO"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
             </div>
 
             <div>
@@ -526,7 +733,7 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
               >
                 <option value="">-- Pilih Guru Pembimbing --</option>
                 {data.gurus
-                  .filter((g) => g.aktif !== false)
+                  .filter((g) => g.aktif !== false || g.id === modalPen.guru_id)
                   .map((g) => (
                     <option key={g.id} value={g.id}>
                       {g.nama} ({g.program_kode})
@@ -562,6 +769,19 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
               </div>
             </div>
 
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Keterangan Status (Opsional)
+              </label>
+              <input
+                type="text"
+                value={modalPen.keterangan_status || ''}
+                onChange={(e) => setModalPen({ ...modalPen, keterangan_status: e.target.value })}
+                placeholder="Kosongkan jika aktif normal (contoh: Pindah Lokasi / DO)"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -573,9 +793,102 @@ export const PenempatanView: React.FC<PenempatanViewProps> = ({
               <button
                 type="submit"
                 disabled={busy}
-                className="px-4 py-2 text-sm font-semibold text-white bg-[#0F4C81] rounded-lg"
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] rounded-lg disabled:opacity-60"
               >
-                Simpan
+                {busy ? 'Menyimpan...' : 'Simpan Perubahan'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* DIRECT EDIT DUDIKA LOCATION MODAL */}
+      {dudikaEditModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveDudikaDetail}
+            className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">Ubah Detail Tempat Lokasi PKL</h3>
+              <button
+                type="button"
+                onClick={() => setDudikaEditModal(null)}
+                className="text-slate-400"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Nama Tempat PKL (DUDIKA)
+              </label>
+              <input
+                type="text"
+                required
+                value={dudikaEditModal.nama_tempat || ''}
+                onChange={(e) =>
+                  setDudikaEditModal({ ...dudikaEditModal, nama_tempat: e.target.value })
+                }
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Alamat / Lokasi PKL
+              </label>
+              <input
+                type="text"
+                value={dudikaEditModal.alamat || ''}
+                onChange={(e) =>
+                  setDudikaEditModal({ ...dudikaEditModal, alamat: e.target.value })
+                }
+                placeholder="Kota Gorontalo / Alamat lengkap"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Bidang Usaha
+                </label>
+                <input
+                  type="text"
+                  value={dudikaEditModal.bidang_usaha || ''}
+                  onChange={(e) =>
+                    setDudikaEditModal({ ...dudikaEditModal, bidang_usaha: e.target.value })
+                  }
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nama Instruktur
+                </label>
+                <input
+                  type="text"
+                  value={dudikaEditModal.instruktur_nama || ''}
+                  onChange={(e) =>
+                    setDudikaEditModal({ ...dudikaEditModal, instruktur_nama: e.target.value })
+                  }
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDudikaEditModal(null)}
+                className="px-4 py-2 text-sm text-slate-700 border border-slate-300 rounded-lg"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] rounded-lg disabled:opacity-60"
+              >
+                {busy ? 'Menyimpan...' : 'Simpan Lokasi'}
               </button>
             </div>
           </form>

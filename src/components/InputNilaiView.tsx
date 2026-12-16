@@ -5,10 +5,12 @@ import {
   Eye,
   FileSpreadsheet,
   FileText,
+  Loader2,
   Lock,
   Printer,
   RefreshCw,
   Save,
+  Sparkles,
   Unlock,
 } from 'lucide-react';
 import { AuthSession, FullAppData, NavSection, NilaiAB, NilaiC } from '../types/pkl';
@@ -233,12 +235,14 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
   const [draft, setDraft] = useState<FormDraft>(EMPTY_DRAFT);
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [generatingAi, setGeneratingAi] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
 
   // Quick spreadsheet grid state: penempatan_id -> [s1, s2, s3, s4]
   const [gridEdits, setGridEdits] = useState<Record<string, [string, string, string, string]>>({});
 
   const formSectionRef = useRef<HTMLDivElement | null>(null);
+  const aiReqIdRef = useRef(0);
   const lastSyncRef = useRef<{ penId: string; tab: 'A' | 'B' | 'C'; fp: string }>({
     penId: '',
     tab: defaultTab,
@@ -364,6 +368,8 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
     const dataChanged = lastSyncRef.current.fp !== recordFingerprint;
 
     if (contextChanged) {
+      aiReqIdRef.current += 1;
+      setGeneratingAi(false);
       setSavedNotice('');
       setIsDirty(false);
       setDraft(buildDraftFromRecord(existingRecord));
@@ -470,6 +476,93 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
       };
     });
     onNotify('info', 'Deskripsi otomatis diperbarui sesuai template.');
+  };
+
+  const handleGenerateKeteranganAi = async () => {
+    if (!currentItem || (tab !== 'A' && tab !== 'B')) return;
+
+    const scores = [draft.skor_1, draft.skor_2, draft.skor_3, draft.skor_4].map((v) =>
+      v === '' ? null : Number(v)
+    );
+    const hasAnyValidScore = scores.some((s) => isValidScore(s));
+    if (!hasAnyValidScore) {
+      onNotify(
+        'error',
+        'Isi minimal satu skor elemen (0–100) terlebih dahulu agar AI dapat menyusun keterangan berdasarkan nilai dan kehadiran.'
+      );
+      return;
+    }
+
+    const reqId = ++aiReqIdRef.current;
+    const program = data.programs.find((pr) => pr.kode === currentItem.siswa?.program_kode);
+
+    setGeneratingAi(true);
+    try {
+      const response = await fetch('/api/gemini/keterangan-pkl', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          namaSiswa: currentItem.siswa?.nama || '',
+          kelas: currentItem.siswa?.kelas || '',
+          programKeahlian: program?.nama || currentItem.siswa?.program_kode || '',
+          tempatPkl: currentItem.dudika?.nama_tempat || '',
+          komponen: tab,
+          elemen: [0, 1, 2, 3].map((idx) => ({
+            label: elementLabels[idx],
+            skor: isValidScore(scores[idx]) ? scores[idx] : null,
+          })),
+          rataRata: liveRata,
+          predikat: livePredikat.huruf
+            ? `${livePredikat.huruf} - ${livePredikat.kategori}`
+            : '',
+          kehadiran: {
+            sakit: Math.max(0, Number(draft.sakit || 0)),
+            ijin: Math.max(0, Number(draft.ijin || 0)),
+            alpa: Math.max(0, Number(draft.alpa || 0)),
+          },
+        }),
+      });
+
+      if (aiReqIdRef.current !== reqId) return;
+
+      const contentType = response.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        onNotify(
+          'error',
+          'Layanan Generate AI tidak tersedia di server ini. Pastikan aplikasi dijalankan melalui server aktif.'
+        );
+        return;
+      }
+
+      const result = (await response.json()) as {
+        ok?: boolean;
+        keterangan?: string;
+        message?: string;
+      };
+
+      if (!response.ok || !result.ok || !result.keterangan) {
+        onNotify('error', result.message || 'Gagal membuat keterangan tambahan dengan AI.');
+        return;
+      }
+
+      setIsDirty(true);
+      setSavedNotice('');
+      setDraft((prev) => ({ ...prev, keterangan: result.keterangan || '' }));
+      onNotify(
+        'success',
+        'Keterangan tambahan berhasil dibuat AI. Silakan tinjau lalu klik Simpan.'
+      );
+    } catch {
+      if (aiReqIdRef.current !== reqId) return;
+      onNotify(
+        'error',
+        'Tidak dapat terhubung ke layanan Generate AI. Periksa koneksi internet atau server aplikasi.'
+      );
+    } finally {
+      if (aiReqIdRef.current === reqId) {
+        setGeneratingAi(false);
+      }
+    }
   };
 
   const handleSaveForm = async (goNext: boolean) => {
@@ -1069,21 +1162,49 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                 </div>
 
                 <div className="lg:col-span-7">
-                  <label className="block text-xs font-semibold text-slate-700 mb-2.5">
-                    Keterangan Tambahan
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Keterangan Tambahan
+                    </label>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        disabled={generatingAi || saving}
+                        onClick={handleGenerateKeteranganAi}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#0F4C81] bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-md transition-colors disabled:opacity-60 whitespace-nowrap"
+                      >
+                        {generatingAi ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Menyusun AI...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Generate AI</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
                   <textarea
-                    rows={2}
-                    disabled={!canEdit}
+                    rows={3}
+                    disabled={!canEdit || generatingAi}
                     value={draft.keterangan}
                     onChange={(e) => {
                       setIsDirty(true);
                       setSavedNotice('');
                       setDraft({ ...draft, keterangan: e.target.value });
                     }}
-                    placeholder="Catatan singkat pembimbing / instruktur (opsional)..."
-                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg disabled:bg-slate-100"
+                    placeholder="Catatan singkat pembimbing / instruktur (atau klik Generate AI berdasarkan nilai & kehadiran)..."
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/20"
                   />
+                  {canEdit && (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Generate AI menyusun catatan otomatis dari skor 4 elemen dan data kehadiran
+                      (Sakit, Ijin, Tanpa Keterangan), dan tetap bisa diedit sebelum disimpan.
+                    </p>
+                  )}
                 </div>
               </div>
             )}
