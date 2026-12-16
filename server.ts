@@ -75,16 +75,15 @@ async function generateKeteranganWithRetry(
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       const interaction = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
+        model: 'gemini-3.5-flash-lite',
         system_instruction: systemInstruction,
         input: userPrompt,
-        generation_config: {
-          thinking_level: 'low',
-        },
         store: false,
       });
 
       const text = (interaction.output_text ?? '')
+        .replace(/^(berikut\s+(adalah|ini)\b[^:\n]*:\s*)/i, '')
+        .replace(/^(catatan|keterangan)\s*:\s*/i, '')
         .replace(/^["'“”]+|["'“”]+$/g, '')
         .replace(/\s+/g, ' ')
         .trim();
@@ -98,7 +97,9 @@ async function generateKeteranganWithRetry(
       const status =
         typeof err === 'object' && err !== null && 'status' in err
           ? Number((err as { status?: unknown }).status)
-          : 0;
+          : typeof err === 'object' && err !== null && 'statusCode' in err
+            ? Number((err as { statusCode?: unknown }).statusCode)
+            : 0;
       const isTransient = status === 0 || status >= 500;
       if (attempt < maxAttempts && isTransient) {
         await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
@@ -234,6 +235,133 @@ async function createServer() {
       res.status(502).json({
         ok: false,
         message: `Gagal membuat keterangan AI: ${errMsg}`,
+      });
+    }
+  });
+
+  app.post('/api/gemini/catatan-raport', async (req, res) => {
+    const ai = getAiClient();
+    if (!ai) {
+      res.status(503).json({
+        ok: false,
+        message:
+          'GEMINI_API_KEY belum terkonfigurasi pada server. Silakan periksa pengaturan API key di Settings > Secrets.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      namaSiswa?: string;
+      kelas?: string;
+      programKeahlian?: string;
+      tempatPkl?: string;
+      proyek?: string;
+      nilaiAkhir?: number | null;
+      predikat?: string;
+      tpItems?: Array<{ tujuan?: string; skor?: number | null; deskripsi?: string }>;
+      kehadiran?: { sakit?: number; ijin?: number; alpa?: number };
+    };
+
+    const namaSiswa = sanitizeText(body.namaSiswa, 120) || 'Peserta Didik';
+    const kelas = sanitizeText(body.kelas, 40);
+    const programKeahlian = sanitizeText(body.programKeahlian, 100);
+    const tempatPkl = sanitizeText(body.tempatPkl, 120);
+    const proyek = sanitizeText(body.proyek, 140);
+    const predikat = sanitizeText(body.predikat, 50);
+
+    const rawItems = Array.isArray(body.tpItems) ? body.tpItems.slice(0, 4) : [];
+    const tpItems = rawItems.map((item, idx) => ({
+      tujuan: sanitizeText(item?.tujuan, 220) || `Tujuan Pembelajaran ${idx + 1}`,
+      skor: sanitizeScore(item?.skor),
+      deskripsi: sanitizeText(item?.deskripsi, 260),
+    }));
+
+    const validScores = tpItems
+      .map((t) => t.skor)
+      .filter((s): s is number => s !== null);
+    const nilaiAkhir =
+      sanitizeScore(body.nilaiAkhir) ??
+      (validScores.length > 0
+        ? Math.round((validScores.reduce((a, b) => a + b, 0) / validScores.length) * 100) / 100
+        : null);
+
+    if (nilaiAkhir === null && validScores.length === 0) {
+      res.status(400).json({
+        ok: false,
+        message: 'Nilai raport belum lengkap untuk membuat catatan AI.',
+      });
+      return;
+    }
+
+    const sakit = sanitizeNonNegInt(body.kehadiran?.sakit);
+    const ijin = sanitizeNonNegInt(body.kehadiran?.ijin);
+    const alpa = sanitizeNonNegInt(body.kehadiran?.alpa);
+
+    const tpSummary = tpItems
+      .map(
+        (t, i) =>
+          `${i + 1}. ${t.tujuan} | Skor Akhir: ${t.skor ?? '-'} | Deskripsi: ${t.deskripsi || '-'}`
+      )
+      .join('\n');
+
+    const systemInstruction = [
+      'Anda adalah tim pembimbing PKL SMK di Indonesia yang menulis "Catatan" resmi pada dokumen Rekap Akhir Penilaian PKL (Raport PKL).',
+      'Aturan penulisan:',
+      '- Tulis dalam Bahasa Indonesia yang formal, objektif, memotivasi, dan profesional.',
+      '- Panjang tepat 2 sampai 3 kalimat ringkas (sekitar 30–60 kata) dalam satu paragraf utuh.',
+      '- Rangkum capaian keseluruhan peserta didik berdasarkan nilai akhir (60% DUDI + 20% Observasi + 20% Presentasi), deskripsi keempat Tujuan Pembelajaran, serta kondisi kehadiran.',
+      '- Berikan arahan pengembangan soft skills, hard skills, atau kesiapan kerja/wirausaha yang selaras dengan capaian nilai peserta didik.',
+      '- Langsung tulis isi paragraf catatan saja. Jangan gunakan kalimat pengantar (seperti "Berikut adalah..."), bullet point, penomoran, markdown, tanda bintang, tanda kutip, atau awalan "Catatan:".',
+    ].join('\n');
+
+    const userPrompt = [
+      'Susun Catatan Raport PKL berdasarkan rangkuman penilaian akhir berikut:',
+      `Nama Peserta Didik: ${namaSiswa}`,
+      kelas ? `Kelas: ${kelas}` : '',
+      programKeahlian ? `Program Keahlian: ${programKeahlian}` : '',
+      tempatPkl ? `Tempat PKL: ${tempatPkl}` : '',
+      proyek ? `Pekerjaan / Proyek: ${proyek}` : '',
+      `Rincian Tujuan Pembelajaran, Skor Raport, dan Deskripsi:\n${tpSummary}`,
+      `Nilai Akhir Keseluruhan: ${nilaiAkhir ?? '-'}${predikat ? ` (${predikat})` : ''}`,
+      `Kehadiran: Sakit ${sakit} hari, Ijin ${ijin} hari, Alpa ${alpa} hari.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    try {
+      const catatan = await generateKeteranganWithRetry(
+        ai,
+        systemInstruction,
+        userPrompt
+      );
+      res.json({ ok: true, catatan });
+    } catch (err: unknown) {
+      const status =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: unknown }).status)
+          : 500;
+      const errMsg =
+        err instanceof Error ? err.message : 'Terjadi kesalahan saat memanggil layanan AI.';
+
+      if (status === 400 || status === 403) {
+        res.status(status).json({
+          ok: false,
+          message:
+            'Akses Gemini API ditolak atau API key tidak valid. Periksa API key pada Settings > Secrets.',
+        });
+        return;
+      }
+      if (status === 429) {
+        res.status(429).json({
+          ok: false,
+          message:
+            'Kuota Gemini API sedang penuh (rate limit). Silakan coba beberapa saat lagi.',
+        });
+        return;
+      }
+      res.status(502).json({
+        ok: false,
+        message: `Gagal membuat catatan raport AI: ${errMsg}`,
       });
     }
   });

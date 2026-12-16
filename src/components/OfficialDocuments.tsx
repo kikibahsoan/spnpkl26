@@ -6,6 +6,7 @@ import {
   DEFAULT_ELEMEN_C,
   DEFAULT_TEKS_TP,
   formatTanggalID,
+  generateAutoDeskripsi,
   getPredikat,
   roundDisplay,
 } from '../utils/grading';
@@ -388,124 +389,204 @@ export const DokumenNilaiC: React.FC<{ bundle: RaportBundle }> = ({ bundle }) =>
 };
 
 /* ==================== DOKUMEN 4: REKAP AKHIR PENILAIAN PKL (RAPORT PKL) ==================== */
-export const DokumenRekapAkhir: React.FC<{ bundle: RaportBundle }> = ({ bundle }) => {
-  const { setting, rekap, tps, guru, program } = bundle;
-  // Watermark DRAFT bila nilai belum lengkap (Bagian 8.5 & 8.6)
+export const DokumenRekapAkhir: React.FC<{
+  bundle: RaportBundle;
+  aiCatatan?: string;
+  aiCatatanLoading?: boolean;
+}> = ({ bundle, aiCatatan, aiCatatanLoading }) => {
+  const { setting, rekap, tps, guru, dudika, program, nilaiA, nilaiB, nilaiC } = bundle;
   const isDraft = !rekap.lengkap;
-  const tpRows = [
-    {
-      teks: tps[0]?.teks_tp || DEFAULT_TEKS_TP[0],
-      a: rekap.tp1_A,
-      b: rekap.tp1_B,
-      c: rekap.tp1_C,
-      akhir: rekap.tp1_akhir,
-    },
-    {
-      teks: tps[1]?.teks_tp || DEFAULT_TEKS_TP[1],
-      a: rekap.tp2_A,
-      b: rekap.tp2_B,
-      c: rekap.tp2_C,
-      akhir: rekap.tp2_akhir,
-    },
-    {
-      teks: tps[2]?.teks_tp || DEFAULT_TEKS_TP[2],
-      a: rekap.tp3_A,
-      b: rekap.tp3_B,
-      c: rekap.tp3_C,
-      akhir: rekap.tp3_akhir,
-    },
-    {
-      teks: tps[3]?.teks_tp || DEFAULT_TEKS_TP[3],
-      a: rekap.tp4_A,
-      b: rekap.tp4_B,
-      c: rekap.tp4_C,
-      akhir: rekap.tp4_akhir,
-    },
-  ];
+
+  const pickDesk = (idx: number, teks: string, akhir: number | null): string => {
+    const aDesk = [nilaiA?.desk_1, nilaiA?.desk_2, nilaiA?.desk_3, nilaiA?.desk_4][idx]?.trim();
+    const bDesk = [nilaiB?.desk_1, nilaiB?.desk_2, nilaiB?.desk_3, nilaiB?.desk_4][idx]?.trim();
+    const cDesk = [nilaiC?.desk_1, nilaiC?.desk_2, nilaiC?.desk_3, nilaiC?.desk_4][idx]?.trim();
+    if (aDesk) return aDesk;
+    if (bDesk) return bDesk;
+    if (cDesk) return cDesk;
+    if (rekap.lengkap && akhir !== null) {
+      return generateAutoDeskripsi(akhir, teks, setting);
+    }
+    return '—';
+  };
+
+  const tpRows = [0, 1, 2, 3].map((idx) => {
+    const teks = stripLeadingNumber(tps[idx]?.teks_tp || DEFAULT_TEKS_TP[idx]);
+    const akhir = [rekap.tp1_akhir, rekap.tp2_akhir, rekap.tp3_akhir, rekap.tp4_akhir][idx];
+    return {
+      teks,
+      akhir,
+      deskripsi: pickDesk(idx, teks, akhir),
+    };
+  });
 
   const finalPred = getPredikat(rekap.nilai_akhir);
+
+  const ketA = nilaiA?.keterangan?.trim() || '';
+  const ketB = nilaiB?.keterangan?.trim() || '';
+  const fallbackCatatan =
+    ketA && ketB && ketA !== ketB ? `${ketA}\n${ketB}` : ketA || ketB || '';
+  const displayedCatatan = (aiCatatan && aiCatatan.trim()) || fallbackCatatan;
+
+  const sakit = nilaiA?.sakit ?? nilaiB?.sakit ?? 0;
+  const ijin = nilaiA?.ijin ?? nilaiB?.ijin ?? 0;
+  const alpa = nilaiA?.alpa ?? nilaiB?.alpa ?? 0;
+  const fmtAbsen = (val: number) => (val > 0 ? String(val) : '-');
+
+  const cellStyle: React.CSSProperties = {
+    verticalAlign: 'middle',
+    textAlign: 'left',
+  };
 
   return (
     <article className="doc-sheet mx-auto shadow-sm border border-slate-200">
       <WatermarkDraft show={isDraft} />
       <KopSurat bundle={bundle} />
 
-      <div className="text-center font-bold mb-3" style={{ fontSize: '12pt', lineHeight: 1.3 }}>
+      <div className="text-center font-bold mb-2.5" style={{ fontSize: '12pt', lineHeight: 1.28 }}>
         <div>REKAP AKHIR PENILAIAN PKL</div>
         <div>
           SEMESTER {setting.semester.toUpperCase()} TP {setting.tahun_ajaran}
         </div>
       </div>
 
-      {/* Rekap Akhir TIDAK memuat baris "Program Keahlian" (Bagian 6.2 & 6.6) */}
-      <BlokIdentitas bundle={bundle} includeProgram={false} />
+      <BlokIdentitas bundle={bundle} includeProgram={true} />
 
-      <table className="doc-table mb-5" style={{ fontSize: '10.5pt' }}>
+      {/* Tabel Nilai Raport (60% A + 20% B + 20% C) & Deskripsi — Middle Align & Align Left */}
+      <table
+        className="doc-table mb-3"
+        style={{ fontSize: '10.5pt', border: '1.5px solid #000000' }}
+      >
         <thead>
-          <tr>
-            <th style={{ width: '44%' }}>Tujuan Pembelajaran</th>
-            <th style={{ width: '13%' }}>Hasil Nilai DUDIKA (A)</th>
-            <th style={{ width: '13%' }}>Hasil Nilai Observasi (B)</th>
-            <th style={{ width: '13%' }}>Hasil Nilai Presentasi (C)</th>
-            <th style={{ width: '17%' }}>
-              {setting.bobot_A}% X A + {setting.bobot_B}% X B + {setting.bobot_C}% X C
+          <tr style={{ backgroundColor: '#d9d9d9' }}>
+            <th style={{ ...cellStyle, width: '38%', padding: '6px 8px' }}>
+              TUJUAN PEMBELAJARAN
             </th>
+            <th style={{ ...cellStyle, width: '12%', padding: '6px 8px' }}>SKOR</th>
+            <th style={{ ...cellStyle, width: '50%', padding: '6px 8px' }}>DESKRIPSI</th>
           </tr>
         </thead>
         <tbody>
           {tpRows.map((row, idx) => (
             <tr key={idx}>
-              <td>{stripLeadingNumber(row.teks)}</td>
-              <td className="text-center align-middle tabular-nums">
-                {roundDisplay(row.a) ?? '—'}
-              </td>
-              <td className="text-center align-middle tabular-nums">
-                {roundDisplay(row.b) ?? '—'}
-              </td>
-              <td className="text-center align-middle tabular-nums">
-                {roundDisplay(row.c) ?? '—'}
-              </td>
-              <td className="text-center align-middle tabular-nums font-bold">
+              <td style={cellStyle}>{row.teks}</td>
+              <td className="tabular-nums font-bold" style={cellStyle}>
                 {rekap.lengkap ? (roundDisplay(row.akhir) ?? '—') : '—'}
               </td>
+              <td style={cellStyle}>{row.deskripsi}</td>
             </tr>
           ))}
           <tr>
-            <td colSpan={4} className="font-bold text-right pr-3">
-              Nilai Akhir &amp; Predikat
+            <td className="font-bold" style={{ ...cellStyle, backgroundColor: '#f3f4f6' }}>
+              Nilai Akhir
             </td>
-            <td className="text-center font-bold tabular-nums">
+            <td
+              className="font-bold tabular-nums"
+              style={{ ...cellStyle, backgroundColor: '#f3f4f6' }}
+            >
+              {rekap.lengkap ? (roundDisplay(rekap.nilai_akhir) ?? '—') : '—'}
+            </td>
+            <td className="font-bold" style={{ ...cellStyle, backgroundColor: '#f3f4f6' }}>
               {rekap.lengkap
-                ? `${roundDisplay(rekap.nilai_akhir)} (${finalPred.huruf} — ${finalPred.kategori})`
-                : 'Belum lengkap'}
+                ? `Predikat: ${finalPred.huruf} (${finalPred.kategori})`
+                : 'Nilai belum lengkap'}
+            </td>
+          </tr>
+          <tr>
+            <td
+              colSpan={3}
+              style={{
+                ...cellStyle,
+                borderTop: '1.5px solid #000000',
+                padding: '6px 8px',
+                minHeight: '48px',
+              }}
+            >
+              <div className="font-bold mb-1">Catatan:</div>
+              <div style={{ whiteSpace: 'pre-wrap', minHeight: '28px' }}>
+                {aiCatatanLoading && !displayedCatatan ? (
+                  <span className="no-print text-slate-500 italic">
+                    Menyusun catatan AI berdasarkan nilai dan rangkuman deskripsi...
+                  </span>
+                ) : (
+                  displayedCatatan || '—'
+                )}
+              </div>
             </td>
           </tr>
         </tbody>
       </table>
 
-      {/* Blok Tanda Tangan Rekap Akhir (Bagian 6.6) */}
-      <div className="mt-5" style={{ fontSize: '11.5pt' }}>
-        <div className="text-right pr-8 mb-3">
-          {setting.kota_ttd}, {setting.tanggal_cetak}
-        </div>
-        <div className="grid grid-cols-2 gap-8">
-          <div className="pl-2">
-            <div>Ketua Program Keahlian</div>
-            <div>{program.nama_dicetak}</div>
-            <div style={{ height: '64px' }} />
-            <div className="font-bold underline">
-              {program.kaprog_nama || '................................'}
-            </div>
-            <div>NIP. {program.kaprog_nip || '................................'}</div>
-          </div>
-          <div className="pl-8">
-            <div>Pembimbing Internal</div>
+      {/* Kehadiran (kiri bawah tabel, Middle Align & Align Left) */}
+      <div className="mb-3" style={{ width: '210px', fontSize: '10.5pt' }}>
+        <table className="doc-table">
+          <thead>
+            <tr style={{ backgroundColor: '#d9d9d9' }}>
+              <th colSpan={2} style={{ ...cellStyle, padding: '3px 8px' }}>
+                Kehadiran
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style={{ ...cellStyle, width: '68%', padding: '2.5px 8px' }}>Sakit</td>
+              <td className="tabular-nums" style={{ ...cellStyle, padding: '2.5px 8px' }}>
+                {fmtAbsen(sakit)}
+              </td>
+            </tr>
+            <tr>
+              <td style={{ ...cellStyle, padding: '2.5px 8px' }}>Ijin</td>
+              <td className="tabular-nums" style={{ ...cellStyle, padding: '2.5px 8px' }}>
+                {fmtAbsen(ijin)}
+              </td>
+            </tr>
+            <tr>
+              <td style={{ ...cellStyle, padding: '2.5px 8px' }}>Alpa</td>
+              <td className="tabular-nums" style={{ ...cellStyle, padding: '2.5px 8px' }}>
+                {fmtAbsen(alpa)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {/* Blok Tanda Tangan: Tempat, Tanggal + Guru Pembimbing, Instruktur Dunia Kerja, Ketua Program Keahlian (Rata Tengah) */}
+      <div className="mt-3" style={{ fontSize: '11pt', lineHeight: 1.3 }}>
+        <div className="grid grid-cols-2 gap-8 text-center">
+          <div>
             <div>&nbsp;</div>
-            <div style={{ height: '64px' }} />
+            <div>Guru Pembimbing</div>
+            <div style={{ height: '50px' }} />
             <div className="font-bold underline">
               {guru?.nama || '................................'}
             </div>
             <div>NIP. {guru?.nip || '................................'}</div>
+          </div>
+          <div>
+            <div>
+              {setting.kota_ttd}, {setting.tanggal_cetak}
+            </div>
+            <div>Instruktur Dunia Kerja</div>
+            <div style={{ height: '50px' }} />
+            <div className="font-bold underline">
+              {dudika.instruktur_nama || '................................'}
+            </div>
+            {dudika.instruktur_nip && dudika.instruktur_nip.trim() && (
+              <div>NIP. {dudika.instruktur_nip.trim()}</div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex justify-center mt-4 text-center">
+          <div className="min-w-[260px]">
+            <div>Mengetahui,</div>
+            <div>Ketua Program Keahlian</div>
+            <div>{program.nama_dicetak}</div>
+            <div style={{ height: '50px' }} />
+            <div className="font-bold underline">
+              {program.kaprog_nama || '................................'}
+            </div>
+            <div>NIP. {program.kaprog_nip || '................................'}</div>
           </div>
         </div>
       </div>

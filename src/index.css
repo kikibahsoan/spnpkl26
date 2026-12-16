@@ -18,15 +18,15 @@
   }
 }
 
-/* Official A4 Document Preview & Print Styling */
+/* Official Legal Document Preview & Print Styling (8.5in × 14in = 215.9mm × 355.6mm) */
 .doc-sheet {
   font-family: var(--font-doc);
   font-size: 12pt;
   line-height: 1.38;
   color: #000000;
   background: #ffffff;
-  width: 210mm;
-  min-height: 297mm;
+  width: 215.9mm;
+  min-height: 355.6mm;
   padding: 16mm 18mm 18mm 20mm;
   box-sizing: border-box;
   position: relative;
@@ -75,7 +75,7 @@
 
 @media print {
   @page {
-    size: A4 portrait;
+    size: legal portrait;
     margin: 0;
   }
 
@@ -102,8 +102,8 @@
   }
 
   .doc-sheet {
-    width: 210mm !important;
-    min-height: 296mm !important;
+    width: 215.9mm !important;
+    min-height: 354mm !important;
     margin: 0 !important;
     padding: 15mm 18mm 16mm 20mm !important;
     box-shadow: none !important;
