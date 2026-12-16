@@ -11,6 +11,9 @@ import {
 } from '../utils/grading';
 import { LogoProvinsi, LogoSekolah } from './SchoolEmblems';
 
+const stripLeadingNumber = (text: string | undefined | null): string =>
+  String(text || '').replace(/^\s*\d+\s*[.)\-:]\s*/, '').trim();
+
 const KopSurat: React.FC<{ bundle: RaportBundle }> = ({ bundle }) => {
   const s = bundle.setting;
   return (
@@ -123,9 +126,7 @@ export const DokumenNilaiA: React.FC<{ bundle: RaportBundle }> = ({ bundle }) =>
         <tbody>
           {[0, 1, 2, 3].map((idx) => (
             <tr key={idx}>
-              <td>
-                {idx + 1}. {labels[idx]}
-              </td>
+              <td>{stripLeadingNumber(labels[idx])}</td>
               <td className="text-center tabular-nums font-bold">
                 {roundDisplay(scores[idx]) ?? '—'}
               </td>
@@ -218,6 +219,7 @@ export const DokumenNilaiB: React.FC<{ bundle: RaportBundle }> = ({ bundle }) =>
         <div>KONVERSI KE DALAM MATA PELAJARAN PKL</div>
         <div>{setting.nama_sekolah}</div>
         <div>TAHUN PELAJARAN {setting.tahun_ajaran}</div>
+        <div style={{ fontSize: '11pt', fontWeight: 600 }}>NO SK : 472/SMKN2Gto-Hubin/VI/2026</div>
       </div>
 
       <BlokIdentitas bundle={bundle} includeProgram={true} />
@@ -233,9 +235,7 @@ export const DokumenNilaiB: React.FC<{ bundle: RaportBundle }> = ({ bundle }) =>
         <tbody>
           {[0, 1, 2, 3].map((idx) => (
             <tr key={idx}>
-              <td>
-                {idx + 1}. {labels[idx]}
-              </td>
+              <td>{stripLeadingNumber(labels[idx])}</td>
               <td className="text-center tabular-nums font-bold">
                 {roundDisplay(scores[idx]) ?? '—'}
               </td>
@@ -345,9 +345,7 @@ export const DokumenNilaiC: React.FC<{ bundle: RaportBundle }> = ({ bundle }) =>
             const pr = getPredikat(scores[idx]);
             return (
               <tr key={idx}>
-                <td>
-                  {idx + 1}. {labels[idx]}
-                </td>
+                <td>{stripLeadingNumber(labels[idx])}</td>
                 <td className="text-center tabular-nums font-bold">
                   {sc !== null ? `${sc} (${pr.huruf})` : '—'}
                 </td>
@@ -457,9 +455,7 @@ export const DokumenRekapAkhir: React.FC<{ bundle: RaportBundle }> = ({ bundle }
         <tbody>
           {tpRows.map((row, idx) => (
             <tr key={idx}>
-              <td>
-                {idx + 1}. {row.teks}
-              </td>
+              <td>{stripLeadingNumber(row.teks)}</td>
               <td className="text-center align-middle tabular-nums">
                 {roundDisplay(row.a) ?? '—'}
               </td>
