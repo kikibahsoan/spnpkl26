@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BookOpenCheck,
   ClipboardCheck,
   FileBarChart2,
   LayoutDashboard,
@@ -32,9 +33,11 @@ import { PenempatanView } from './components/PenempatanView';
 import { InputNilaiView } from './components/InputNilaiView';
 import { RekapNilaiView } from './components/RekapNilaiView';
 import { CetakRaportView } from './components/CetakRaportView';
+import { GuruERaportView } from './components/GuruERaportView';
 import { ProfilView } from './components/ProfilView';
 import { PengaturanView } from './components/PengaturanView';
 import { LogoSekolah } from './components/SchoolEmblems';
+import { isGuruInERaportTable } from './data/dkvData';
 
 const REALTIME_SYNC_INTERVAL_MS = 15000; // Sinkronisasi otomatis setiap 15 detik antar perangkat
 
@@ -210,6 +213,11 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const canAccessGuruERaport = useMemo(() => {
+    if (session?.user.peran !== 'guru') return false;
+    return isGuruInERaportTable(session.user.guru_id, session.user.nama);
+  }, [session?.user.peran, session?.user.guru_id, session?.user.nama]);
+
   const navItems = useMemo(() => {
     const role = session?.user.peran;
     const items: Array<{
@@ -238,6 +246,15 @@ export default function App() {
     items.push({ id: 'rekap', label: 'Rekap Nilai', shortLabel: 'Rekap', icon: FileBarChart2 });
     items.push({ id: 'cetak', label: 'Raport PKL / Cetak', shortLabel: 'Cetak', icon: Printer });
 
+    if (canAccessGuruERaport) {
+      items.push({
+        id: 'guru_eraport',
+        label: 'Guru e-Raport',
+        shortLabel: 'e-Raport',
+        icon: BookOpenCheck,
+      });
+    }
+
     if (role !== 'siswa') {
       items.push({ id: 'profil', label: 'Profil & Password', shortLabel: 'Profil', icon: UserCircle });
     }
@@ -247,7 +264,7 @@ export default function App() {
     }
 
     return items;
-  }, [session?.user.peran]);
+  }, [session?.user.peran, canAccessGuruERaport]);
 
   // Show LoginPage when not authenticated
   if (!session) {
@@ -467,6 +484,14 @@ export default function App() {
                   initialDocMode={focusDocMode}
                   onDataUpdated={setAppData}
                   onNavigate={handleNavigate}
+                  onNotify={notify}
+                />
+              )}
+
+              {activeNav === 'guru_eraport' && canAccessGuruERaport && (
+                <GuruERaportView
+                  data={appData}
+                  session={session}
                   onNotify={notify}
                 />
               )}

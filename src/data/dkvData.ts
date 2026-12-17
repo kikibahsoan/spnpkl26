@@ -106,3 +106,109 @@ export const DKV_RAW_RECORDS: DkvRawRecord[] = [
 export function makeDudiKey(namaTempat: string, instrukturNama: string): string {
   return `${namaTempat.trim().toUpperCase()}||${instrukturNama.trim().toUpperCase()}`;
 }
+
+export interface GuruERaportAssignment {
+  guru_id: string;
+  guru_nama: string;
+  dudi_list: string[];
+}
+
+// Tabel resmi penugasan Guru e-Raport DKV SMKN 2 Gorontalo (T.A 2026/2027)
+export const GURU_ERAPORT_ASSIGNMENTS: GuruERaportAssignment[] = [
+  { guru_id: 'GRU-DKV-01', guru_nama: 'ABD.AZIS LABANGA', dudi_list: ['CAHAYA BALIHO'] },
+  {
+    guru_id: 'GRU-DKV-02',
+    guru_nama: 'ABDUL RAHMAN BAHSOAN',
+    dudi_list: ['GALAXY GO PRODUCTION', 'ICA KOMPUTER', 'RENDER PRODUCTION'],
+  },
+  { guru_id: 'GRU-DKV-03', guru_nama: 'AYUNITA TULIYABU', dudi_list: ['OTANAHA SCREEN & PRINT'] },
+  {
+    guru_id: 'GRU-DKV-04',
+    guru_nama: 'FATRAH MIOLO',
+    dudi_list: ['DUNIA BALIHO', 'GORONTALO POST/ANDALAS PRINTING'],
+  },
+  {
+    guru_id: 'GRU-DKV-05',
+    guru_nama: 'IRFAN S BASRI',
+    dudi_list: ['CV. MATAHARI PROMOSINDO', 'YULIA HOTEL'],
+  },
+  {
+    guru_id: 'GRU-DKV-06',
+    guru_nama: 'NURLELA DODA',
+    dudi_list: ['MUFIDAH', 'PERC. SULTHAN', 'PT. BANG DESAIN'],
+  },
+  { guru_id: 'GRU-DKV-07', guru_nama: 'PATRIA WUMU', dudi_list: ['PERC. RISUKA'] },
+  {
+    guru_id: 'GRU-DKV-08',
+    guru_nama: 'PUTRI VERONIKA',
+    dudi_list: ['MAZTER DIGITAL PRINT & ADVERTISING'],
+  },
+  { guru_id: 'GRU-DKV-10', guru_nama: 'RIZAL ABDUL', dudi_list: ['MAKUTA CREATIV'] },
+  {
+    guru_id: 'GRU-DKV-11',
+    guru_nama: 'SARIFIN AHMAD',
+    dudi_list: ['PERC. RAIHKOM', 'RRI', 'TVRI'],
+  },
+  { guru_id: 'GRU-DKV-12', guru_nama: 'SRI MAGDALANA MAHMUD', dudi_list: ['BEST PRINTING'] },
+  {
+    guru_id: 'GRU-DKV-13',
+    guru_nama: 'SYAHRUL RAMDHAN',
+    dudi_list: ['PERC. AMANAH', 'SAS.ID'],
+  },
+  { guru_id: 'GRU-DKV-14', guru_nama: 'WAHAB ALI', dudi_list: ['PERCETAKAN 72'] },
+];
+
+export function normalizeDudiBaseName(name: string): string {
+  const cleaned = String(name || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, ' ')
+    .replace(/\s+[1-9]$/, '');
+  if (cleaned === 'PERC. RENDER') return 'RENDER PRODUCTION';
+  return cleaned;
+}
+
+function normalizePersonName(name: string): string {
+  return String(name || '')
+    .toUpperCase()
+    .replace(/\b(DRS|DRA|DR|HJ|H|IR|PROF)\.?\s+/g, '')
+    .replace(/,.*$/g, '')
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim();
+}
+
+export function getERaportAssignmentForGuru(
+  guruId?: string,
+  guruNama?: string
+): GuruERaportAssignment | null {
+  const cleanId = String(guruId || '').trim();
+  if (cleanId) {
+    const byId = GURU_ERAPORT_ASSIGNMENTS.find((a) => a.guru_id === cleanId);
+    if (byId) return byId;
+  }
+
+  const normInput = normalizePersonName(guruNama || '');
+  if (!normInput) return null;
+
+  const exact = GURU_ERAPORT_ASSIGNMENTS.find(
+    (a) => normalizePersonName(a.guru_nama) === normInput
+  );
+  if (exact) return exact;
+
+  // Fallback jika guru menambahkan gelar tanpa koma atau sedikit variasi spasi/titik
+  return (
+    GURU_ERAPORT_ASSIGNMENTS.find((a) => {
+      const target = normalizePersonName(a.guru_nama);
+      return normInput.includes(target) || target.includes(normInput);
+    }) || null
+  );
+}
+
+export function getERaportDudisForGuru(guruId?: string, guruNama?: string): string[] {
+  return getERaportAssignmentForGuru(guruId, guruNama)?.dudi_list || [];
+}
+
+export function isGuruInERaportTable(guruId?: string, guruNama?: string): boolean {
+  return getERaportDudisForGuru(guruId, guruNama).length > 0;
+}
+

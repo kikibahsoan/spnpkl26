@@ -205,6 +205,8 @@ function doPost(e) {
         case 'getDashboard':
         case 'getRekap':
           return jsonOut_(handleGetFullData_(session));
+        case 'getERaportData':
+          return jsonOut_(handleGetERaportData_(session));
         case 'getRaport':
           return jsonOut_(handleGetRaport_(session, payload));
         case 'gantiPassword':
@@ -657,6 +659,112 @@ function handleGetFullData_(session) {
       nilaiC: nilaiC,
       rekaps: rekaps,
       logs: logs
+    }
+  };
+}
+
+function getERaportDudisServer_(guruId, guruNama) {
+  var map = [
+    { guru_id: 'GRU-DKV-01', guru_nama: 'ABD.AZIS LABANGA', dudi_list: ['CAHAYA BALIHO'] },
+    { guru_id: 'GRU-DKV-02', guru_nama: 'ABDUL RAHMAN BAHSOAN', dudi_list: ['GALAXY GO PRODUCTION', 'ICA KOMPUTER', 'RENDER PRODUCTION'] },
+    { guru_id: 'GRU-DKV-03', guru_nama: 'AYUNITA TULIYABU', dudi_list: ['OTANAHA SCREEN & PRINT'] },
+    { guru_id: 'GRU-DKV-04', guru_nama: 'FATRAH MIOLO', dudi_list: ['DUNIA BALIHO', 'GORONTALO POST/ANDALAS PRINTING'] },
+    { guru_id: 'GRU-DKV-05', guru_nama: 'IRFAN S BASRI', dudi_list: ['CV. MATAHARI PROMOSINDO', 'YULIA HOTEL'] },
+    { guru_id: 'GRU-DKV-06', guru_nama: 'NURLELA DODA', dudi_list: ['MUFIDAH', 'PERC. SULTHAN', 'PT. BANG DESAIN'] },
+    { guru_id: 'GRU-DKV-07', guru_nama: 'PATRIA WUMU', dudi_list: ['PERC. RISUKA'] },
+    { guru_id: 'GRU-DKV-08', guru_nama: 'PUTRI VERONIKA', dudi_list: ['MAZTER DIGITAL PRINT & ADVERTISING'] },
+    { guru_id: 'GRU-DKV-10', guru_nama: 'RIZAL ABDUL', dudi_list: ['MAKUTA CREATIV'] },
+    { guru_id: 'GRU-DKV-11', guru_nama: 'SARIFIN AHMAD', dudi_list: ['PERC. RAIHKOM', 'RRI', 'TVRI'] },
+    { guru_id: 'GRU-DKV-12', guru_nama: 'SRI MAGDALANA MAHMUD', dudi_list: ['BEST PRINTING'] },
+    { guru_id: 'GRU-DKV-13', guru_nama: 'SYAHRUL RAMDHAN', dudi_list: ['PERC. AMANAH', 'SAS.ID'] },
+    { guru_id: 'GRU-DKV-14', guru_nama: 'WAHAB ALI', dudi_list: ['PERCETAKAN 72'] }
+  ];
+  var cleanId = String(guruId || '').trim();
+  for (var i = 0; i < map.length; i++) {
+    if (cleanId && map[i].guru_id === cleanId) return map[i].dudi_list;
+  }
+  function normPerson(s) {
+    return String(s || '').toUpperCase().replace(/\\b(DRS|DRA|DR|HJ|H|IR|PROF)\\.?\\s+/g, '').replace(/,.*$/g, '').replace(/[^A-Z0-9]+/g, ' ').trim();
+  }
+  var normIn = normPerson(guruNama);
+  if (!normIn) return [];
+  for (var j = 0; j < map.length; j++) {
+    var target = normPerson(map[j].guru_nama);
+    if (normIn === target || normIn.indexOf(target) !== -1 || target.indexOf(normIn) !== -1) {
+      return map[j].dudi_list;
+    }
+  }
+  return [];
+}
+
+function normDudiBaseServer_(name) {
+  var cleaned = String(name || '').trim().toUpperCase().replace(/\\s+/g, ' ').replace(/\\s+[1-9]$/, '');
+  if (cleaned === 'PERC. RENDER') return 'RENDER PRODUCTION';
+  return cleaned;
+}
+
+function handleGetERaportData_(session) {
+  if (session.user.peran !== 'guru') {
+    return { ok: false, message: 'Halaman Guru e-Raport hanya dapat diakses oleh akun Guru pada daftar Guru e-Raport.' };
+  }
+  var assigned = getERaportDudisServer_(session.user.guru_id, session.user.nama);
+  if (!assigned || assigned.length === 0) {
+    return { ok: false, message: 'Akun Guru Anda tidak terdaftar pada pembagian DUDI Guru e-Raport.' };
+  }
+  var assignedNorm = assigned.map(normDudiBaseServer_);
+  var setting = getSettingMap_();
+  var programs = getRows_('PROGRAM');
+  var tps = getRows_('TP');
+  var gurus = getRows_('GURU').map(sanitizeGuru_);
+  var allSiswas = getRows_('SISWA');
+  var dudikas = getRows_('DUDIKA');
+  var allPenempatans = getRows_('PENEMPATAN');
+  var allNilaiA = getRows_('NILAI_A');
+  var allNilaiB = getRows_('NILAI_B');
+  var allNilaiC = getRows_('NILAI_C');
+
+  var matchedDudikaIds = {};
+  dudikas.forEach(function (d) {
+    if (assignedNorm.indexOf(normDudiBaseServer_(d.nama_tempat)) !== -1) {
+      matchedDudikaIds[d.id] = true;
+    }
+  });
+
+  var penempatans = allPenempatans.filter(function (p) { return Boolean(matchedDudikaIds[p.dudika_id]); });
+  var sIds = {};
+  var pIds = {};
+  penempatans.forEach(function (p) {
+    sIds[p.siswa_id] = true;
+    pIds[p.id] = true;
+  });
+  var siswas = allSiswas.filter(function (s) { return Boolean(sIds[s.id]); });
+  var nilaiA = allNilaiA.filter(function (n) { return Boolean(pIds[n.penempatan_id]); });
+  var nilaiB = allNilaiB.filter(function (n) { return Boolean(pIds[n.penempatan_id]); });
+  var nilaiC = allNilaiC.filter(function (n) { return Boolean(pIds[n.penempatan_id]); });
+
+  var rekaps = penempatans.map(function (p) {
+    var a = nilaiA.filter(function (x) { return x.penempatan_id === p.id; })[0];
+    var b = nilaiB.filter(function (x) { return x.penempatan_id === p.id; })[0];
+    var c = nilaiC.filter(function (x) { return x.penempatan_id === p.id; })[0];
+    return computeRekapServer_(p.id, a, b, c, setting);
+  });
+
+  return {
+    ok: true,
+    data: {
+      setting: setting,
+      programs: programs,
+      tps: tps,
+      users: [],
+      gurus: gurus,
+      siswas: siswas,
+      dudikas: dudikas,
+      penempatans: penempatans,
+      nilaiA: nilaiA,
+      nilaiB: nilaiB,
+      nilaiC: nilaiC,
+      rekaps: rekaps,
+      logs: []
     }
   };
 }

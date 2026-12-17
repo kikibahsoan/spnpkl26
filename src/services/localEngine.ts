@@ -25,7 +25,13 @@ import {
   generateAutoDeskripsi,
   isValidScore,
 } from '../utils/grading';
-import { DKV_GURU_LIST, DKV_RAW_RECORDS, makeDudiKey } from '../data/dkvData';
+import {
+  DKV_GURU_LIST,
+  DKV_RAW_RECORDS,
+  getERaportDudisForGuru,
+  makeDudiKey,
+  normalizeDudiBaseName,
+} from '../data/dkvData';
 
 const STORAGE_KEY = 'smkn2_pkl_db_v1';
 const SESSION_KEY = 'smkn2_pkl_sessions_v1';
@@ -923,6 +929,62 @@ function buildFilteredData(db: LocalDB, session: AuthSession): FullAppData {
   };
 }
 
+function buildERaportData(db: LocalDB, session: AuthSession): ApiResponse<FullAppData> {
+  if (session.user.peran !== 'guru') {
+    return {
+      ok: false,
+      message: 'Halaman Guru e-Raport hanya dapat diakses oleh akun Guru pada daftar Guru e-Raport.',
+    };
+  }
+  const assignedDudis = getERaportDudisForGuru(session.user.guru_id, session.user.nama);
+  if (assignedDudis.length === 0) {
+    return {
+      ok: false,
+      message: 'Akun Guru Anda tidak terdaftar pada pembagian DUDI Guru e-Raport.',
+    };
+  }
+
+  const assignedSet = new Set(assignedDudis.map(normalizeDudiBaseName));
+  const matchedDudikaIds = new Set(
+    db.dudikas
+      .filter((d) => assignedSet.has(normalizeDudiBaseName(d.nama_tempat)))
+      .map((d) => d.id)
+  );
+
+  const penempatans = db.penempatans.filter((p) => matchedDudikaIds.has(p.dudika_id));
+  const sIds = new Set(penempatans.map((p) => p.siswa_id));
+  const siswas = db.siswas.filter((s) => sIds.has(s.id));
+  const pIds = new Set(penempatans.map((p) => p.id));
+  const nilaiA = db.nilaiA.filter((n) => pIds.has(n.penempatan_id));
+  const nilaiB = db.nilaiB.filter((n) => pIds.has(n.penempatan_id));
+  const nilaiC = db.nilaiC.filter((n) => pIds.has(n.penempatan_id));
+  const rekaps = penempatans.map((p) => {
+    const a = nilaiA.find((x) => x.penempatan_id === p.id);
+    const b = nilaiB.find((x) => x.penempatan_id === p.id);
+    const c = nilaiC.find((x) => x.penempatan_id === p.id);
+    return computeRekap(p.id, a, b, c, db.setting);
+  });
+
+  return {
+    ok: true,
+    data: {
+      setting: { ...db.setting },
+      programs: [...db.programs],
+      tps: [...db.tps],
+      users: [],
+      gurus: db.gurus.map(sanitizeGuru),
+      siswas,
+      dudikas: [...db.dudikas],
+      penempatans,
+      nilaiA,
+      nilaiB,
+      nilaiC,
+      rekaps,
+      logs: [],
+    },
+  };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function executeLocalAction(action: string, payload: any = {}, token = ''): Promise<ApiResponse<any>> {
   const db = await loadDB();
@@ -1068,6 +1130,10 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
     case 'getDashboard':
     case 'getRekap': {
       return { ok: true, data: buildFilteredData(db, session) };
+    }
+
+    case 'getERaportData': {
+      return buildERaportData(db, session);
     }
 
     case 'getRaport': {

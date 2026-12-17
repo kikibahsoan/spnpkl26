@@ -285,5 +285,6 @@ export type NavSection =
   | 'nilai'
   | 'rekap'
   | 'cetak'
+  | 'guru_eraport'
   | 'profil'
   | 'pengaturan';
