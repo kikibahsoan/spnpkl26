@@ -36,6 +36,7 @@ import { RekapNilaiView } from './components/RekapNilaiView';
 import { CetakRaportView } from './components/CetakRaportView';
 import { GuruERaportView } from './components/GuruERaportView';
 import { KajurPendaftaranKembaliView } from './components/KajurPendaftaranKembaliView';
+import { SiswaStatusView } from './components/SiswaStatusView';
 import { ProfilView } from './components/ProfilView';
 import { PengaturanView } from './components/PengaturanView';
 import { LogoSekolah } from './components/SchoolEmblems';
@@ -227,6 +228,17 @@ export default function App() {
 
   const navItems = useMemo(() => {
     const role = session?.user.peran;
+    if (role === 'siswa') {
+      return [
+        {
+          id: 'dashboard' as NavSection,
+          label: 'Status Pendaftaran',
+          shortLabel: 'Status',
+          icon: ClipboardList,
+        },
+      ];
+    }
+
     const items: Array<{
       id: NavSection;
       label: string;
@@ -246,10 +258,7 @@ export default function App() {
       items.push({ id: 'penempatan', label: 'Penempatan PKL', shortLabel: 'Penempatan', icon: MapPin });
     }
 
-    if (role !== 'siswa') {
-      items.push({ id: 'nilai', label: 'Input Nilai', shortLabel: 'Nilai', icon: ClipboardCheck });
-    }
-
+    items.push({ id: 'nilai', label: 'Input Nilai', shortLabel: 'Nilai', icon: ClipboardCheck });
     items.push({ id: 'rekap', label: 'Rekap Nilai', shortLabel: 'Rekap', icon: FileBarChart2 });
     items.push({ id: 'cetak', label: 'Raport PKL / Cetak', shortLabel: 'Cetak', icon: Printer });
 
@@ -271,9 +280,7 @@ export default function App() {
       });
     }
 
-    if (role !== 'siswa') {
-      items.push({ id: 'profil', label: 'Profil & Password', shortLabel: 'Profil', icon: UserCircle });
-    }
+    items.push({ id: 'profil', label: 'Profil & Password', shortLabel: 'Profil', icon: UserCircle });
 
     if (role === 'admin') {
       items.push({ id: 'pengaturan', label: 'Pengaturan', shortLabel: 'Atur', icon: Settings });
@@ -375,24 +382,9 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            {/* Global Program Filter for Admin */}
-            {role === 'admin' && appData && (
-              <select
-                value={selectedProgram}
-                onChange={(e) => setSelectedProgram(e.target.value)}
-                aria-label="Filter Program Keahlian"
-                className="px-2.5 py-1.5 text-xs font-medium bg-slate-50 border border-slate-300 rounded-lg text-slate-800 max-w-[165px] sm:max-w-none"
-              >
-                <option value="">Semua Program (6)</option>
-                {appData.programs
-                  .filter((p) => p.aktif)
-                  .map((p) => (
-                    <option key={p.kode} value={p.kode}>
-                      {p.kode} — {p.nama}
-                    </option>
-                  ))}
-              </select>
-            )}
+            <span className="hidden sm:inline-flex items-center px-2.5 py-1 text-[11px] font-semibold bg-sky-50 text-[#0F4C81] border border-sky-200 rounded-md">
+              Program Keahlian DKV
+            </span>
 
             <button
               type="button"
@@ -438,89 +430,98 @@ export default function App() {
             </div>
           ) : appData ? (
             <>
-              {activeNav === 'dashboard' && (
-                <DashboardView
+              {role === 'siswa' ? (
+                <SiswaStatusView
                   data={appData}
                   session={session}
-                  selectedProgram={selectedProgram}
-                  onSelectProgram={setSelectedProgram}
-                  onNavigate={handleNavigate}
+                  loading={loadingData}
+                  onRefresh={() => loadFullData(session, false)}
                 />
-              )}
+              ) : (
+                <>
+                  {activeNav === 'dashboard' && (
+                    <DashboardView
+                      data={appData}
+                      session={session}
+                      selectedProgram={selectedProgram}
+                      onSelectProgram={setSelectedProgram}
+                      onNavigate={handleNavigate}
+                    />
+                  )}
 
-              {activeNav === 'master' && (role === 'admin' || role === 'kaprog') && (
-                <MasterDataView
-                  data={appData}
-                  session={session}
-                  selectedProgram={selectedProgram}
-                  onDataUpdated={setAppData}
-                  onNotify={notify}
-                />
-              )}
+                  {activeNav === 'master' && (role === 'admin' || role === 'kaprog') && (
+                    <MasterDataView
+                      data={appData}
+                      session={session}
+                      selectedProgram={selectedProgram}
+                      onDataUpdated={setAppData}
+                      onNotify={notify}
+                    />
+                  )}
 
-              {activeNav === 'penempatan' && (role === 'admin' || role === 'kaprog') && (
-                <PenempatanView
-                  data={appData}
-                  session={session}
-                  selectedProgram={selectedProgram}
-                  onDataUpdated={setAppData}
-                  onNotify={notify}
-                />
-              )}
+                  {activeNav === 'penempatan' && (role === 'admin' || role === 'kaprog') && (
+                    <PenempatanView
+                      data={appData}
+                      session={session}
+                      selectedProgram={selectedProgram}
+                      onDataUpdated={setAppData}
+                      onNotify={notify}
+                    />
+                  )}
 
-              {activeNav === 'nilai' && role !== 'siswa' && (
-                <InputNilaiView
-                  data={appData}
-                  session={session}
-                  selectedProgram={selectedProgram}
-                  initialPenempatanId={focusPenId}
-                  initialTab={focusTabNilai}
-                  onDataUpdated={setAppData}
-                  onNavigate={handleNavigate}
-                  onNotify={notify}
-                />
-              )}
+                  {activeNav === 'nilai' && (
+                    <InputNilaiView
+                      data={appData}
+                      session={session}
+                      selectedProgram={selectedProgram}
+                      initialPenempatanId={focusPenId}
+                      initialTab={focusTabNilai}
+                      onDataUpdated={setAppData}
+                      onNavigate={handleNavigate}
+                      onNotify={notify}
+                    />
+                  )}
 
-              {activeNav === 'rekap' && (
-                <RekapNilaiView
-                  data={appData}
-                  session={session}
-                  selectedProgram={selectedProgram}
-                  onNavigate={handleNavigate}
-                  onNotify={notify}
-                />
-              )}
+                  {activeNav === 'rekap' && (
+                    <RekapNilaiView
+                      data={appData}
+                      session={session}
+                      selectedProgram={selectedProgram}
+                      onNavigate={handleNavigate}
+                      onNotify={notify}
+                    />
+                  )}
 
-              {activeNav === 'cetak' && (
-                <CetakRaportView
-                  data={appData}
-                  session={session}
-                  selectedProgram={selectedProgram}
-                  initialPenempatanId={focusPenId}
-                  initialDocMode={focusDocMode}
-                  onDataUpdated={setAppData}
-                  onNavigate={handleNavigate}
-                  onNotify={notify}
-                />
-              )}
+                  {activeNav === 'cetak' && (
+                    <CetakRaportView
+                      data={appData}
+                      session={session}
+                      selectedProgram={selectedProgram}
+                      initialPenempatanId={focusPenId}
+                      initialDocMode={focusDocMode}
+                      onDataUpdated={setAppData}
+                      onNavigate={handleNavigate}
+                      onNotify={notify}
+                    />
+                  )}
 
-              {activeNav === 'guru_eraport' && canAccessGuruERaport && (
-                <GuruERaportView
-                  data={appData}
-                  session={session}
-                  onNotify={notify}
-                />
-              )}
+                  {activeNav === 'guru_eraport' && canAccessGuruERaport && (
+                    <GuruERaportView
+                      data={appData}
+                      session={session}
+                      onNotify={notify}
+                    />
+                  )}
 
-              {activeNav === 'kajur_pendaftaran' && canAccessKajurPendaftaran && (
-                <KajurPendaftaranKembaliView
-                  data={appData}
-                  session={session}
-                  onNotify={notify}
-                />
-              )}
+                  {activeNav === 'kajur_pendaftaran' && canAccessKajurPendaftaran && (
+                    <KajurPendaftaranKembaliView
+                      data={appData}
+                      session={session}
+                      onNotify={notify}
+                    />
+                  )}
 
-              {activeNav === 'profil' && (
+                  {activeNav === 'profil' && (
                 <ProfilView
                   session={session}
                   onPasswordChanged={() => {
@@ -577,6 +578,8 @@ export default function App() {
                   onDataUpdated={setAppData}
                   onNotify={notify}
                 />
+              )}
+                </>
               )}
             </>
           ) : null}

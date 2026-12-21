@@ -2,15 +2,10 @@ import React, { useMemo } from 'react';
 import {
   AlertTriangle,
   Building2,
-  ChefHat,
   ClipboardCheck,
   FileText,
-  Hotel,
   Palette,
   Printer,
-  Scissors,
-  Sparkles,
-  Sprout,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -26,11 +21,6 @@ interface DashboardViewProps {
 }
 
 const PROGRAM_ICONS: Record<string, React.FC<{ className?: string }>> = {
-  KUL: ChefHat,
-  BUS: Scissors,
-  KEC: Sparkles,
-  HOT: Hotel,
-  APHP: Sprout,
   DKV: Palette,
 };
 
@@ -74,10 +64,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return { totalSiswa, totalDudika, totalGuru, lengkapCount, pctLengkap };
   }, [scopedSiswas, scopedPenempatans, scopedRekaps, data.dudikas, data.gurus, selectedProgram]);
 
-  // Progress per 6 programs
+  // Progress program DKV
   const programProgress = useMemo(() => {
     return data.programs
-      .filter((p) => p.aktif)
+      .filter((p) => p.aktif && p.kode === 'DKV')
       .map((prog) => {
         const sis = data.siswas.filter((s) => s.aktif && s.program_kode === prog.kode);
         const sIds = new Set(sis.map((s) => s.id));
@@ -203,15 +193,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </p>
         </div>
-        {selectedProgram && role === 'admin' && (
-          <button
-            type="button"
-            onClick={() => onSelectProgram('')}
-            className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap self-start sm:self-auto"
-          >
-            Tampilkan Semua Program
-          </button>
-        )}
       </div>
 
       {/* KPI Summary Strip */}
@@ -395,17 +376,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
       )}
 
-      {/* 6 Program Keahlian Interactive Cards (Admin & Kaprog view) */}
+      {/* Program Keahlian DKV Card (Admin & Kaprog view) */}
       {(role === 'admin' || role === 'kaprog') && (
         <section>
           <div className="flex items-center justify-between mb-3">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                Progres 6 Program Keahlian
+                Progres Program Keahlian DKV
               </h2>
               <p className="text-xs text-slate-500">
-                Klik kartu program untuk menyaring seluruh tampilan aplikasi berdasarkan program
-                keahlian.
+                Ringkasan capaian penilaian PKL Desain Komunikasi Visual.
               </p>
             </div>
           </div>

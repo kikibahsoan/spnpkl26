@@ -1439,7 +1439,7 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
                         <button
                           type="button"
                           disabled={!rowEditable || saving}
-                          onClick={() => handleSaveGridRow(p.id, siswa?.program_kode || 'APHP')}
+                          onClick={() => handleSaveGridRow(p.id, siswa?.program_kode || 'DKV')}
                           className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap transition-colors ${
                             isDirtyRow
                               ? 'bg-[#0F4C81] text-white hover:bg-[#0B3B66]'

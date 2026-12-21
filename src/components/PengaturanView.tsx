@@ -517,7 +517,7 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
                   onChange={(e) => setForm({ ...form, siswa_login_aktif: e.target.checked })}
                   className="rounded border-slate-300 text-[#0F4C81]"
                 />
-                <span>Aktifkan Login Peserta Didik via NISN (hanya lihat status nilai &amp; rekap)</span>
+                <span>Aktifkan Login Peserta Didik DKV via NISN (cek status Pendaftaran Kembali &amp; kelengkapan nilai)</span>
               </label>
               <label className="flex items-center gap-2.5 text-sm text-slate-800 cursor-pointer">
                 <input
@@ -732,11 +732,8 @@ export const PengaturanView: React.FC<PengaturanViewProps> = ({
               <h2 className="text-base font-semibold text-slate-900">Data Contoh (Untuk Uji Coba)</h2>
             </div>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Isi data contoh sesuai spesifikasi SMK Negeri 2 Gorontalo: kelas XII APHP 2 + 2 siswa
-              masing-masing untuk Kuliner, Busana, Kecantikan, Perhotelan, dan DKV; DUDIKA{' '}
-              <strong>Khass Umi Bakery</strong> (Instruktur: <strong>Yoce Pateda, SE</strong>); Guru
-              Pembimbing <strong>Nikma Yahya, S.Pd</strong>; periode 13 Juli 2026 s.d. 4 Desember
-              2026; serta nilai contoh 70–95.
+              Isi data contoh khusus program keahlian <strong>Desain Komunikasi Visual (DKV)</strong>{' '}
+              SMK Negeri 2 Gorontalo beserta penempatan dan nilai contoh untuk pengujian sistem.
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
               <button

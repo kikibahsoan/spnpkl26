@@ -1,6 +1,6 @@
 export type UserRole = 'admin' | 'kaprog' | 'guru' | 'instruktur' | 'siswa';
 
-export type ProgramKode = 'KUL' | 'BUS' | 'KEC' | 'HOT' | 'APHP' | 'DKV' | string;
+export type ProgramKode = 'DKV' | string;
 
 export interface SchoolSetting {
   nama_sekolah: string;
@@ -255,6 +255,7 @@ export interface FullAppData {
   nilaiB: NilaiAB[];
   nilaiC: NilaiC[];
   rekaps: RekapItem[];
+  pendaftaranKembali?: PendaftaranKembaliRecord[];
   logs: LogEntry[];
 }
 

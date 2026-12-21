@@ -81,18 +81,12 @@ async function createInitialDB(): Promise<LocalDB> {
   const programs = DEFAULT_PROGRAMS.map((p) => ({ ...p, created_at: now, updated_at: now, updated_by: 'system' }));
   const tps = createDefaultTPsForPrograms(programs);
 
-  // Admin + Kaprog accounts (SHA-256 + salt)
+  // Admin + Kaprog DKV accounts (SHA-256 + salt)
   const adminSalt = generateSalt();
   const adminHash = await hashPassword('admin123', adminSalt);
 
-  const kaprogAphpSalt = generateSalt();
-  const kaprogAphpHash = await hashPassword('kaprog123', kaprogAphpSalt);
-
-  const kaprogKulSalt = generateSalt();
-  const kaprogKulHash = await hashPassword('kaprog123', kaprogKulSalt);
-
-  const instrSalt = generateSalt();
-  const instrHash = await hashPassword('dudika123', instrSalt);
+  const kaprogDkvSalt = generateSalt();
+  const kaprogDkvHash = await hashPassword('kaprog123', kaprogDkvSalt);
 
   const users: UserAccount[] = [
     {
@@ -102,36 +96,8 @@ async function createInitialDB(): Promise<LocalDB> {
       salt: adminSalt,
       nama: 'Administrator PKL',
       peran: 'admin',
-      program_kode: '',
+      program_kode: 'DKV',
       nip: '197901012006041001',
-      aktif: true,
-      created_at: now,
-      updated_at: now,
-      updated_by: 'system',
-    },
-    {
-      id: 'USR-KAPROG-APHP',
-      username: 'kaprog.aphp',
-      password_hash: kaprogAphpHash,
-      salt: kaprogAphpSalt,
-      nama: 'Ir. Hj. Fatmawati Yunus, M.P',
-      peran: 'kaprog',
-      program_kode: 'APHP',
-      nip: '197611032005012008',
-      aktif: true,
-      created_at: now,
-      updated_at: now,
-      updated_by: 'system',
-    },
-    {
-      id: 'USR-KAPROG-KUL',
-      username: 'kaprog.kuliner',
-      password_hash: kaprogKulHash,
-      salt: kaprogKulSalt,
-      nama: 'Hj. Rahmawati Hasan, S.Pd',
-      peran: 'kaprog',
-      program_kode: 'KUL',
-      nip: '197804122005012011',
       aktif: true,
       created_at: now,
       updated_at: now,
@@ -140,25 +106,11 @@ async function createInitialDB(): Promise<LocalDB> {
     {
       id: 'USR-KAPROG-DKV',
       username: 'kaprog.dkv',
-      password_hash: kaprogKulHash,
-      salt: kaprogKulSalt,
-      nama: 'Rizaldy Ibrahim, S.Kom, M.Pd',
+      password_hash: kaprogDkvHash,
+      salt: kaprogDkvSalt,
+      nama: 'Abdul Rahman Bahsoan',
       peran: 'kaprog',
       program_kode: 'DKV',
-      nip: '198508192010011007',
-      aktif: true,
-      created_at: now,
-      updated_at: now,
-      updated_by: 'system',
-    },
-    {
-      id: 'USR-INSTR-1',
-      username: 'yoce.bakery',
-      password_hash: instrHash,
-      salt: instrSalt,
-      nama: 'Yoce Pateda, SE',
-      peran: 'instruktur',
-      program_kode: 'APHP',
       nip: '',
       aktif: true,
       created_at: now,
@@ -192,7 +144,6 @@ async function createInitialDB(): Promise<LocalDB> {
     archives: [],
   };
 
-  await populateSampleData(db, 'Sistem');
   await populateDkvData(db, 'Sistem');
   return db;
 }
@@ -221,10 +172,10 @@ async function populateDkvData(db: LocalDB, actor: string) {
       username: 'kaprog.dkv',
       password_hash: kHash,
       salt: kSalt,
-      nama: 'Rizaldy Ibrahim, S.Kom, M.Pd',
+      nama: 'Abdul Rahman Bahsoan',
       peran: 'kaprog',
       program_kode: 'DKV',
-      nip: '198508192010011007',
+      nip: '',
       aktif: true,
       created_at: now,
       updated_at: now,
@@ -396,11 +347,6 @@ async function populateSampleData(db: LocalDB, actor: string) {
   const defaultPwd = db.setting.password_awal_guru || 'PKL26';
 
   const sampleGurusSpec = [
-    { id: 'GRU-SMP-1', nama: 'Nikma Yahya, S.Pd', nip: '198405122009012004', program_kode: 'APHP' },
-    { id: 'GRU-SMP-2', nama: 'Sartika Hulopi, S.Pd', nip: '198603182011012007', program_kode: 'KUL' },
-    { id: 'GRU-SMP-3', nama: 'Meyke Pomalingo, S.Pd', nip: '198211242008012005', program_kode: 'BUS' },
-    { id: 'GRU-SMP-4', nama: 'Yuliana Katili, S.Pd', nip: '198709022014022003', program_kode: 'KEC' },
-    { id: 'GRU-SMP-5', nama: 'Hendra Mohamad, S.Par', nip: '198501152010011008', program_kode: 'HOT' },
     { id: 'GRU-SMP-6', nama: 'Arif Rahman Djafar, S.Kom', nip: '198907212015031004', program_kode: 'DKV' },
   ];
 
@@ -503,7 +449,7 @@ async function populateSampleData(db: LocalDB, actor: string) {
     }
   }
 
-  // Siswa contoh sesuai spesifikasi Bagian 11: XII APHP 2 + 2 siswa per program lain
+  // Siswa contoh khusus program DKV
   const sampleSiswas: Array<{
     id: string;
     nisn: string;
@@ -517,142 +463,6 @@ async function populateSampleData(db: LocalDB, actor: string) {
     scoresC?: [number, number, number, number];
     locked?: boolean;
   }> = [
-    {
-      id: 'SIS-SMP-01',
-      nisn: '0084512001',
-      nama: 'Siti Nurhaliza Gobel',
-      kelas: 'XII APHP 2',
-      program_kode: 'APHP',
-      dudika_id: 'DUD-SMP-1',
-      guru_id: 'GRU-SMP-1',
-      scoresA: [90, 88, 92, 89],
-      scoresB: [88, 86, 90, 87],
-      scoresC: [91, 88, 89, 90],
-      locked: true,
-    },
-    {
-      id: 'SIS-SMP-02',
-      nisn: '0084512002',
-      nama: 'Moh. Fikri Huntua',
-      kelas: 'XII APHP 2',
-      program_kode: 'APHP',
-      dudika_id: 'DUD-SMP-1',
-      guru_id: 'GRU-SMP-1',
-      scoresA: [84, 82, 85, 80],
-      scoresB: [82, 80, 84, 81],
-      scoresC: [85, 83, 82, 84],
-      locked: false,
-    },
-    {
-      id: 'SIS-SMP-03',
-      nisn: '0084512003',
-      nama: 'Nurul Aini Panigoro',
-      kelas: 'XII APHP 2',
-      program_kode: 'APHP',
-      dudika_id: 'DUD-SMP-1',
-      guru_id: 'GRU-SMP-1',
-      scoresA: [86, 84, 88, 85],
-      scoresB: [80, 82, 79, 81],
-      // Sengaja belum ada nilai C untuk demo peringatan & status belum lengkap
-    },
-    {
-      id: 'SIS-SMP-04',
-      nisn: '0084512004',
-      nama: 'Aulia Rahma Kadir',
-      kelas: 'XII Kuliner 1',
-      program_kode: 'KUL',
-      dudika_id: 'DUD-SMP-2',
-      guru_id: 'GRU-SMP-2',
-      scoresA: [92, 90, 94, 88],
-      scoresB: [90, 88, 91, 89],
-      scoresC: [90, 92, 89, 91],
-      locked: true,
-    },
-    {
-      id: 'SIS-SMP-05',
-      nisn: '0084512005',
-      nama: 'Reza Fahlevi Tilome',
-      kelas: 'XII Kuliner 2',
-      program_kode: 'KUL',
-      dudika_id: 'DUD-SMP-2',
-      guru_id: 'GRU-SMP-2',
-      scoresA: [78, 76, 80, 75],
-      scoresB: [79, 77, 78, 76],
-      scoresC: [80, 78, 76, 79],
-    },
-    {
-      id: 'SIS-SMP-06',
-      nisn: '0084512006',
-      nama: 'Dinda Lestari Yusuf',
-      kelas: 'XII Busana 1',
-      program_kode: 'BUS',
-      dudika_id: 'DUD-SMP-3',
-      guru_id: 'GRU-SMP-3',
-      scoresA: [88, 89, 91, 86],
-      scoresB: [85, 87, 86, 84],
-      scoresC: [88, 85, 87, 89],
-      locked: true,
-    },
-    {
-      id: 'SIS-SMP-07',
-      nisn: '0084512007',
-      nama: 'Cahyani Putri Dengo',
-      kelas: 'XII Busana 1',
-      program_kode: 'BUS',
-      dudika_id: 'DUD-SMP-3',
-      guru_id: 'GRU-SMP-3',
-      scoresA: [72, 74, 70, 71],
-      scoresB: [74, 73, 72, 70],
-      // Belum ada Nilai C
-    },
-    {
-      id: 'SIS-SMP-08',
-      nisn: '0084512008',
-      nama: 'Putri Amelia Thalib',
-      kelas: 'XII Kecantikan 1',
-      program_kode: 'KEC',
-      dudika_id: 'DUD-SMP-4',
-      guru_id: 'GRU-SMP-4',
-      scoresA: [91, 93, 90, 89],
-      scoresB: [89, 90, 88, 90],
-      scoresC: [92, 90, 91, 88],
-      locked: true,
-    },
-    {
-      id: 'SIS-SMP-09',
-      nisn: '0084512009',
-      nama: 'Salsabila Mootalu',
-      kelas: 'XII Kecantikan 1',
-      program_kode: 'KEC',
-      dudika_id: 'DUD-SMP-4',
-      guru_id: 'GRU-SMP-4',
-      scoresA: [76, 78, 75, 74],
-      scoresB: [77, 75, 76, 75],
-      scoresC: [78, 76, 75, 77],
-    },
-    {
-      id: 'SIS-SMP-10',
-      nisn: '0084512010',
-      nama: 'Rizky Pratama Mooduto',
-      kelas: 'XII Perhotelan 1',
-      program_kode: 'HOT',
-      dudika_id: 'DUD-SMP-2',
-      guru_id: 'GRU-SMP-5',
-      scoresA: [89, 91, 88, 90],
-      scoresB: [87, 88, 86, 88],
-      scoresC: [90, 88, 89, 87],
-      locked: true,
-    },
-    {
-      id: 'SIS-SMP-11',
-      nisn: '0084512011',
-      nama: 'Nadia Oktaviani Hasan',
-      kelas: 'XII Perhotelan 1',
-      program_kode: 'HOT',
-      dudika_id: 'DUD-SMP-2',
-      guru_id: 'GRU-SMP-5',
-      // Belum ada nilai sama sekali untuk demo peringatan dashboard
-    },
     {
       id: 'SIS-SMP-12',
       nisn: '0084512012',
@@ -805,9 +615,26 @@ async function loadDB(): Promise<LocalDB> {
         parsed.setting.logo_provinsi_url = DEFAULT_SETTING.logo_provinsi_url;
         dirty = true;
       }
-      // Migrasi otomatis 72 data khusus DKV
+      // Migrasi otomatis 72 data khusus DKV & bersihkan program selain DKV
       if (!parsed.dkv_loaded) {
         await populateDkvData(parsed, 'Sistem');
+        dirty = true;
+      }
+      if (parsed.programs.some((p) => p.kode !== 'DKV')) {
+        parsed.programs = DEFAULT_PROGRAMS.map((p) => ({
+          ...p,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          updated_by: 'system',
+        }));
+        parsed.siswas = parsed.siswas.filter((s) => s.program_kode === 'DKV');
+        parsed.gurus = parsed.gurus.filter((g) => g.program_kode === 'DKV');
+        parsed.tps = parsed.tps.filter((t) => t.program_kode === 'DKV');
+        parsed.users = parsed.users.filter((u) => u.peran === 'admin' || u.program_kode === 'DKV');
+        dirty = true;
+      }
+      if (!parsed.setting.siswa_login_aktif) {
+        parsed.setting.siswa_login_aktif = true;
         dirty = true;
       }
       if (dirty) saveDB(parsed);
@@ -915,19 +742,43 @@ function buildFilteredData(db: LocalDB, session: AuthSession): FullAppData {
     return computeRekap(p.id, a, b, c, db.setting);
   });
 
+  const programs = db.programs.filter((p) => p.kode === 'DKV');
+  const pendaftaranKembali =
+    role === 'siswa'
+      ? (db.pendaftaranKembali || []).filter((r) => r.siswa_id === session.user.siswa_id)
+      : role === 'admin' || isAbdulRahmanBahsoan(session.user)
+        ? [...(db.pendaftaranKembali || [])]
+        : [];
+
   return {
     setting: { ...db.setting },
-    programs: [...db.programs],
-    tps: [...db.tps],
+    programs,
+    tps: [...db.tps].filter((t) => t.program_kode === 'DKV'),
     users: role === 'admin' ? db.users.map(sanitizeUser) : [],
     gurus: db.gurus.map(sanitizeGuru),
     siswas,
     dudikas: [...db.dudikas],
     penempatans,
-    nilaiA,
-    nilaiB,
-    nilaiC,
-    rekaps,
+    nilaiA: role === 'siswa' ? [] : nilaiA,
+    nilaiB: role === 'siswa' ? [] : nilaiB,
+    nilaiC: role === 'siswa' ? [] : nilaiC,
+    rekaps:
+      role === 'siswa'
+        ? rekaps.map((r) => ({
+            ...r,
+            A_rata: null,
+            B_rata: null,
+            C_rata: null,
+            nilai_akhir: null,
+            predikat: '',
+            tp1_A: null, tp1_B: null, tp1_C: null, tp1_akhir: null,
+            tp2_A: null, tp2_B: null, tp2_C: null, tp2_akhir: null,
+            tp3_A: null, tp3_B: null, tp3_C: null, tp3_akhir: null,
+            tp4_A: null, tp4_B: null, tp4_C: null, tp4_akhir: null,
+            status_kelengkapan: r.lengkap ? 'Sudah Lengkap' : 'Belum Lengkap',
+          }))
+        : rekaps,
+    pendaftaranKembali,
     logs: role === 'admin' ? [...db.logs] : [],
   };
 }
@@ -1069,12 +920,16 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
     const mode = String(payload.mode || 'user');
 
     if (mode === 'siswa') {
-      if (!db.setting.siswa_login_aktif) {
-        return { ok: false, message: 'Login Siswa sedang dinonaktifkan oleh Admin.' };
-      }
-      const siswa = db.siswas.find((s) => s.nisn === username && s.aktif);
-      if (!siswa) return { ok: false, message: 'NISN tidak ditemukan.' };
-      if (password !== siswa.nisn) {
+      const normalizedNisn = username.replace(/\s+/g, '');
+      const normalizedPwd = password.trim().replace(/\s+/g, '');
+      const siswa = db.siswas.find((s) => {
+        if (!s.aktif || s.program_kode !== 'DKV') return false;
+        const sNisn = String(s.nisn || '').trim();
+        return sNisn === normalizedNisn || sNisn.replace(/^0+/, '') === normalizedNisn.replace(/^0+/, '');
+      });
+      if (!siswa) return { ok: false, message: 'NISN siswa DKV tidak ditemukan.' };
+      const sNisn = String(siswa.nisn || '').trim();
+      if (normalizedPwd !== sNisn && normalizedPwd.replace(/^0+/, '') !== sNisn.replace(/^0+/, '')) {
         return { ok: false, message: 'Password siswa tidak sesuai (gunakan NISN Anda).' };
       }
       const session = createTokenSession({
@@ -1542,7 +1397,7 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
         nisn,
         nama: String(payload.nama).trim(),
         kelas: String(payload.kelas || '').trim(),
-        program_kode: String(payload.program_kode || 'APHP'),
+        program_kode: String(payload.program_kode || 'DKV'),
         tahun_ajaran: String(payload.tahun_ajaran || db.setting.tahun_ajaran),
         aktif: payload.aktif !== false,
         created_at: idx >= 0 ? db.siswas[idx].created_at : now,
@@ -1616,7 +1471,7 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
           nisn,
           nama,
           kelas: String(r.kelas || '').trim(),
-          program_kode: String(r.program_kode || 'APHP').toUpperCase(),
+          program_kode: String(r.program_kode || 'DKV').toUpperCase(),
           tahun_ajaran: db.setting.tahun_ajaran,
           aktif: true,
           created_at: now,
@@ -1850,7 +1705,7 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
           ...db.gurus[idx],
           nama: String(payload.nama).trim(),
           nip: String(payload.nip).replace(/\s+/g, ''),
-          program_kode: String(payload.program_kode || 'APHP'),
+          program_kode: String(payload.program_kode || 'DKV'),
           aktif: payload.aktif !== false,
           updated_at: now,
           updated_by: actor,
@@ -1862,7 +1717,7 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
           id,
           nama: String(payload.nama).trim(),
           nip: String(payload.nip).replace(/\s+/g, ''),
-          program_kode: String(payload.program_kode || 'APHP'),
+          program_kode: String(payload.program_kode || 'DKV'),
           password_hash: await hashPassword(defPwd, salt),
           salt,
           wajib_ganti: true,
@@ -1991,12 +1846,12 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
     case 'seedSampleData': {
       if (role !== 'admin') return { ok: false, message: 'Akses ditolak.' };
       await populateSampleData(db, actor);
-      pushLog(db, actor, 'ISI_DATA_CONTOH', 'SEMUA_SHEET', 'Data contoh 6 program keahlian ditambahkan');
+      pushLog(db, actor, 'ISI_DATA_CONTOH', 'SEMUA_SHEET', 'Data contoh DKV ditambahkan');
       saveDB(db);
       return {
         ok: true,
         data: buildFilteredData(db, session),
-        message: 'Data contoh berhasil ditambahkan (XII APHP 2, Kuliner, Busana, Kecantikan, Perhotelan, DKV).',
+        message: 'Data contoh DKV berhasil ditambahkan.',
       };
     }
 

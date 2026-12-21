@@ -67,7 +67,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
   // Import modal
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
-  const [importDefaultProg, setImportDefaultProg] = useState(selectedProgram || 'APHP');
+  const [importDefaultProg, setImportDefaultProg] = useState(selectedProgram || 'DKV');
 
   // Guru modal
   const [guruModal, setGuruModal] = useState<Partial<GuruPembimbing> | null>(null);
@@ -77,7 +77,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
   const [dudikaModal, setDudikaModal] = useState<Partial<Dudika> | null>(null);
   // Program & TP editing
   const [editProgram, setEditProgram] = useState<ProgramKeahlian | null>(null);
-  const [tpProgramKode, setTpProgramKode] = useState<string>(selectedProgram || 'APHP');
+  const [tpProgramKode, setTpProgramKode] = useState<string>(selectedProgram || 'DKV');
   const [editTp, setEditTp] = useState<TujuanPembelajaran | null>(null);
 
   const kelasOptions = useMemo(() => {
@@ -433,7 +433,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                       nisn: '',
                       nama: '',
                       kelas: '',
-                      program_kode: selectedProgram || 'APHP',
+                      program_kode: selectedProgram || 'DKV',
                       tahun_ajaran: data.setting.tahun_ajaran,
                       aktif: true,
                     })
@@ -586,7 +586,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                     setGuruModal({
                       nama: '',
                       nip: '',
-                      program_kode: selectedProgram || 'APHP',
+                      program_kode: selectedProgram || 'DKV',
                       aktif: true,
                     })
                   }
@@ -679,7 +679,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                       username: '',
                       nama: '',
                       peran: 'kaprog',
-                      program_kode: 'APHP',
+                      program_kode: 'DKV',
                       nip: '',
                       password: '',
                       aktif: true,
@@ -884,10 +884,10 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
           <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="p-4 border-b border-slate-200">
               <h2 className="text-base font-semibold text-slate-900">
-                6 Program Keahlian & Ketua Program (Kaprog)
+                Program Keahlian DKV & Ketua Jurusan
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Nama program dicetak pada kop/identitas dokumen, dan data Kaprog tampil pada blok
+                Nama program dicetak pada kop/identitas dokumen, dan data Ketua Jurusan tampil pada blok
                 tanda tangan Rekap Akhir.
               </p>
             </div>
@@ -904,7 +904,9 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {data.programs.map((p) => (
+                  {data.programs
+                    .filter((p) => p.kode === 'DKV')
+                    .map((p) => (
                     <tr key={p.kode} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3 font-mono font-semibold text-[#0F4C81]">{p.kode}</td>
                       <td className="px-4 py-3 text-slate-800">{p.nama}</td>
@@ -1044,15 +1046,17 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   Program Keahlian
                 </label>
                 <select
-                  value={siswaModal.program_kode || 'APHP'}
+                  value={siswaModal.program_kode || 'DKV'}
                   onChange={(e) => setSiswaModal({ ...siswaModal, program_kode: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                 >
-                  {data.programs.map((p) => (
-                    <option key={p.kode} value={p.kode}>
-                      {p.kode} — {p.nama}
-                    </option>
-                  ))}
+                  {data.programs
+                    .filter((p) => p.kode === 'DKV')
+                    .map((p) => (
+                      <option key={p.kode} value={p.kode}>
+                        {p.kode} — {p.nama}
+                      </option>
+                    ))}
                 </select>
               </div>
               <div>
@@ -1062,7 +1066,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   required
                   value={siswaModal.kelas || ''}
                   onChange={(e) => setSiswaModal({ ...siswaModal, kelas: e.target.value })}
-                  placeholder="XII APHP 2"
+                  placeholder="XII DKV 1"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                 />
               </div>
@@ -1102,7 +1106,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
             <p className="text-xs text-slate-600 leading-relaxed">
               Format kolom per baris (dipisahkan Tab dari Excel, koma, atau titik koma):{' '}
               <strong className="font-mono">NISN, Nama Lengkap, Kelas, Kode Program</strong>{' '}
-              (KUL/BUS/KEC/HOT/APHP/DKV).
+              (DKV).
             </p>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-100">
@@ -1117,11 +1121,13 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                   onChange={(e) => setImportDefaultProg(e.target.value)}
                   className="px-2.5 py-1.5 border border-slate-300 rounded-md bg-white"
                 >
-                  {data.programs.map((p) => (
-                    <option key={p.kode} value={p.kode}>
-                      {p.kode}
-                    </option>
-                  ))}
+                  {data.programs
+                    .filter((p) => p.kode === 'DKV')
+                    .map((p) => (
+                      <option key={p.kode} value={p.kode}>
+                        {p.kode}
+                      </option>
+                    ))}
                 </select>
               </div>
             </div>
@@ -1129,7 +1135,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
               rows={7}
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
-              placeholder={`0089911001\tAhmad Fauzan\tXII APHP 2\tAPHP\n0089911002\tDewi Kartika\tXII Kuliner 1\tKUL`}
+              placeholder={`0085200001\tAbd. Gani Poiyo\tXII DKV 2\tDKV\n0085200002\tFirawaty Idrus\tXII DKV 1\tDKV`}
               className="w-full p-3 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/25"
             />
             <div className="flex justify-end gap-2">
@@ -1197,15 +1203,17 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
                 Program Keahlian
               </label>
               <select
-                value={guruModal.program_kode || 'APHP'}
+                value={guruModal.program_kode || 'DKV'}
                 onChange={(e) => setGuruModal({ ...guruModal, program_kode: e.target.value })}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               >
-                {data.programs.map((p) => (
-                  <option key={p.kode} value={p.kode}>
-                    {p.kode} — {p.nama_dicetak}
-                  </option>
-                ))}
+                {data.programs
+                  .filter((p) => p.kode === 'DKV')
+                  .map((p) => (
+                    <option key={p.kode} value={p.kode}>
+                      {p.kode} — {p.nama_dicetak}
+                    </option>
+                  ))}
               </select>
             </div>
             {!guruModal.id && (

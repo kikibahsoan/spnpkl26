@@ -24,7 +24,7 @@ export const DEFAULT_SETTING: SchoolSetting = {
   bobot_B: 20,
   bobot_C: 20,
   instruktur_login_aktif: false,
-  siswa_login_aktif: false,
+  siswa_login_aktif: true,
   kaprog_bisa_edit: false,
   password_awal_guru: 'PKL26',
   template_desk_A: 'Sangat baik dalam {elemen}.',
@@ -35,51 +35,11 @@ export const DEFAULT_SETTING: SchoolSetting = {
 
 export const DEFAULT_PROGRAMS: ProgramKeahlian[] = [
   {
-    kode: 'KUL',
-    nama: 'Kuliner',
-    nama_dicetak: 'Kuliner',
-    kaprog_nama: 'Hj. Rahmawati Hasan, S.Pd',
-    kaprog_nip: '197804122005012011',
-    aktif: true,
-  },
-  {
-    kode: 'BUS',
-    nama: 'Busana',
-    nama_dicetak: 'Busana',
-    kaprog_nama: 'Dra. Sri Wahyuni Mokodompit',
-    kaprog_nip: '197509182003122006',
-    aktif: true,
-  },
-  {
-    kode: 'KEC',
-    nama: 'Kecantikan',
-    nama_dicetak: 'Kecantikan',
-    kaprog_nama: 'Nurlaila Pakaya, S.Pd',
-    kaprog_nip: '198106252006042014',
-    aktif: true,
-  },
-  {
-    kode: 'HOT',
-    nama: 'Perhotelan',
-    nama_dicetak: 'Perhotelan',
-    kaprog_nama: 'Ismail Daud, S.Par, M.Pd',
-    kaprog_nip: '198002142008011009',
-    aktif: true,
-  },
-  {
-    kode: 'APHP',
-    nama: 'APHP',
-    nama_dicetak: 'Agribisnis Pengolahan Hasil Pertanian',
-    kaprog_nama: 'Ir. Hj. Fatmawati Yunus, M.P',
-    kaprog_nip: '197611032005012008',
-    aktif: true,
-  },
-  {
     kode: 'DKV',
     nama: 'DKV',
     nama_dicetak: 'Desain Komunikasi Visual',
-    kaprog_nama: 'Rizaldy Ibrahim, S.Kom, M.Pd',
-    kaprog_nip: '198508192010011007',
+    kaprog_nama: 'Abdul Rahman Bahsoan',
+    kaprog_nip: '',
     aktif: true,
   },
 ];
@@ -350,36 +310,6 @@ export const PROGRAM_META: Record<
   string,
   { color: string; bgSoft: string; textColor: string; barColor: string }
 > = {
-  KUL: {
-    color: '#C2410C',
-    bgSoft: 'bg-orange-50',
-    textColor: 'text-orange-700',
-    barColor: 'bg-orange-600',
-  },
-  BUS: {
-    color: '#BE185D',
-    bgSoft: 'bg-pink-50',
-    textColor: 'text-pink-700',
-    barColor: 'bg-pink-600',
-  },
-  KEC: {
-    color: '#7E22CE',
-    bgSoft: 'bg-purple-50',
-    textColor: 'text-purple-700',
-    barColor: 'bg-purple-600',
-  },
-  HOT: {
-    color: '#0369A1',
-    bgSoft: 'bg-sky-50',
-    textColor: 'text-sky-700',
-    barColor: 'bg-sky-600',
-  },
-  APHP: {
-    color: '#15803D',
-    bgSoft: 'bg-emerald-50',
-    textColor: 'text-emerald-700',
-    barColor: 'bg-emerald-600',
-  },
   DKV: {
     color: '#1D4ED8',
     bgSoft: 'bg-blue-50',

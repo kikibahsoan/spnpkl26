@@ -83,7 +83,7 @@ function setupSpreadsheet() {
       ['bobot_B', '20'],
       ['bobot_C', '20'],
       ['instruktur_login_aktif', 'FALSE'],
-      ['siswa_login_aktif', 'FALSE'],
+      ['siswa_login_aktif', 'TRUE'],
       ['kaprog_bisa_edit', 'FALSE'],
       ['password_awal_guru', 'PKL26'],
       ['template_desk_A', 'Sangat baik dalam {elemen}.'],
@@ -99,12 +99,7 @@ function setupSpreadsheet() {
   // 2. Seed PROGRAM jika kosong
   var progSheet = ss.getSheetByName('PROGRAM');
   var programs = [
-    ['KUL', 'Kuliner', 'Kuliner', 'Hj. Rahmawati Hasan, S.Pd', '197804122005012011', true],
-    ['BUS', 'Busana', 'Busana', 'Dra. Sri Wahyuni Mokodompit', '197509182003122006', true],
-    ['KEC', 'Kecantikan', 'Kecantikan', 'Nurlaila Pakaya, S.Pd', '198106252006042014', true],
-    ['HOT', 'Perhotelan', 'Perhotelan', 'Ismail Daud, S.Par, M.Pd', '198002142008011009', true],
-    ['APHP', 'APHP', 'Agribisnis Pengolahan Hasil Pertanian', 'Ir. Hj. Fatmawati Yunus, M.P', '197611032005012008', true],
-    ['DKV', 'DKV', 'Desain Komunikasi Visual', 'Rizaldy Ibrahim, S.Kom, M.Pd', '198508192010011007', true]
+    ['DKV', 'DKV', 'Desain Komunikasi Visual', 'Abdul Rahman Bahsoan', '', true]
   ];
   if (progSheet.getLastRow() <= 1) {
     programs.forEach(function (p) {
@@ -513,13 +508,20 @@ function handleLogin_(payload) {
   var setting = getSettingMap_();
 
   if (mode === 'siswa') {
-    if (!setting.siswa_login_aktif) {
-      return { ok: false, message: 'Login Siswa sedang dinonaktifkan oleh Admin.' };
-    }
+    var normNisn = username.replace(/\s+/g, '');
+    var normPwd = password.trim().replace(/\s+/g, '');
     var siswas = getRows_('SISWA');
-    var siswa = siswas.filter(function (s) { return String(s.nisn) === username && s.aktif !== false; })[0];
-    if (!siswa) return { ok: false, message: 'NISN tidak ditemukan.' };
-    if (password !== String(siswa.nisn)) return { ok: false, message: 'Password siswa salah (default: NISN).' };
+    var siswa = siswas.filter(function (s) {
+      if (s.aktif === false || String(s.aktif).toUpperCase() === 'FALSE') return false;
+      if (String(s.program_kode || '').toUpperCase() !== 'DKV') return false;
+      var sNisn = String(s.nisn || '').trim();
+      return sNisn === normNisn || sNisn.replace(/^0+/, '') === normNisn.replace(/^0+/, '');
+    })[0];
+    if (!siswa) return { ok: false, message: 'NISN siswa DKV tidak ditemukan.' };
+    var targetNisn = String(siswa.nisn || '').trim();
+    if (normPwd !== targetNisn && normPwd.replace(/^0+/, '') !== targetNisn.replace(/^0+/, '')) {
+      return { ok: false, message: 'Password siswa salah (gunakan NISN Anda).' };
+    }
     var sesSiswa = createSession_({
       id: siswa.id,
       username: siswa.nisn,
@@ -648,6 +650,21 @@ function handleGetFullData_(session) {
     return computeRekapServer_(p.id, a, b, c, setting);
   });
 
+  var pendaftaranKembali = [];
+  if (session.user.peran === 'siswa') {
+    try {
+      ensurePendaftaranKembaliSheet_();
+      pendaftaranKembali = getRows_('PENDAFTARAN_KEMBALI').filter(function (r) {
+        return String(r.siswa_id) === String(session.user.siswa_id);
+      });
+    } catch (e) {
+      pendaftaranKembali = [];
+    }
+  }
+
+  var isSiswaRole = session.user.peran === 'siswa';
+  programs = programs.filter(function (p) { return String(p.kode || '').toUpperCase() === 'DKV'; });
+
   return {
     ok: true,
     data: {
@@ -659,10 +676,31 @@ function handleGetFullData_(session) {
       siswas: siswas,
       dudikas: dudikas,
       penempatans: penempatans,
-      nilaiA: nilaiA,
-      nilaiB: nilaiB,
-      nilaiC: nilaiC,
-      rekaps: rekaps,
+      nilaiA: isSiswaRole ? [] : nilaiA,
+      nilaiB: isSiswaRole ? [] : nilaiB,
+      nilaiC: isSiswaRole ? [] : nilaiC,
+      rekaps: isSiswaRole
+        ? rekaps.map(function (r) {
+            return {
+              penempatan_id: r.penempatan_id,
+              A_rata: null,
+              B_rata: null,
+              C_rata: null,
+              nilai_akhir: null,
+              predikat: '',
+              status_kelengkapan: r.lengkap ? 'Sudah Lengkap' : 'Belum Lengkap',
+              lengkap: Boolean(r.lengkap),
+              kurang: [],
+              tgl_hitung: r.tgl_hitung || '',
+              tp1_A: null, tp1_B: null, tp1_C: null, tp1_akhir: null,
+              tp2_A: null, tp2_B: null, tp2_C: null, tp2_akhir: null,
+              tp3_A: null, tp3_B: null, tp3_C: null, tp3_akhir: null,
+              tp4_A: null, tp4_B: null, tp4_C: null, tp4_akhir: null,
+              all_locked: Boolean(r.all_locked)
+            };
+          })
+        : rekaps,
+      pendaftaranKembali: pendaftaranKembali,
       logs: logs
     }
   };
@@ -1242,29 +1280,23 @@ function handleSeedSampleData_(session) {
   var salt = generateSalt_();
   var hash = hashPassword_(setting.password_awal_guru || 'PKL26', salt);
 
-  // Guru contoh
+  // Guru contoh DKV
   upsertRow_('GURU', 'id', 'GRU-SAMPLE-1', {
-    id: 'GRU-SAMPLE-1', nama: 'Nikma Yahya, S.Pd', nip: '198405122009012004',
-    program_kode: 'APHP', password_hash: hash, salt: salt, wajib_ganti: true,
+    id: 'GRU-SAMPLE-1', nama: 'Arif Rahman Djafar, S.Kom', nip: '198907212015031004',
+    program_kode: 'DKV', password_hash: hash, salt: salt, wajib_ganti: true,
     gagal_login: 0, terkunci_sampai: '', aktif: true
   }, session.user.nama);
 
   // DUDIKA contoh
   upsertRow_('DUDIKA', 'id', 'DUD-SAMPLE-1', {
-    id: 'DUD-SAMPLE-1', nama_tempat: 'Khass Umi Bakery',
-    alamat: 'Jl. Nani Wartabone, Kota Gorontalo', bidang_usaha: 'Bakery & Pengolahan Pangan',
-    instruktur_nama: 'Yoce Pateda, SE', instruktur_jabatan: 'Pimpinan / Instruktur',
+    id: 'DUD-SAMPLE-1', nama_tempat: 'Studio Kreatif Gorontalo',
+    alamat: 'Jl. Nani Wartabone, Kota Gorontalo', bidang_usaha: 'Desain Grafis & Percetakan',
+    instruktur_nama: 'Instruktur DUDI', instruktur_jabatan: 'Pimpinan / Instruktur',
     instruktur_telp: '081244001122', aktif: true, is_sample: true
   }, session.user.nama);
 
-  // Siswa contoh XII APHP 2 + program lain
+  // Siswa contoh khusus DKV
   var samples = [
-    ['SIS-SMP-1', '0081234501', 'Siti Nurhaliza Gobel', 'XII APHP 2', 'APHP'],
-    ['SIS-SMP-2', '0081234502', 'Moh. Fikri Huntua', 'XII APHP 2', 'APHP'],
-    ['SIS-SMP-3', '0081234503', 'Aulia Rahma Kadir', 'XII Kuliner 1', 'KUL'],
-    ['SIS-SMP-4', '0081234504', 'Dinda Lestari Yusuf', 'XII Busana 1', 'BUS'],
-    ['SIS-SMP-5', '0081234505', 'Putri Amelia Thalib', 'XII Kecantikan 1', 'KEC'],
-    ['SIS-SMP-6', '0081234506', 'Rizky Pratama Mooduto', 'XII Perhotelan 1', 'HOT'],
     ['SIS-SMP-7', '0081234507', 'Fajar Ramadhan Lahay', 'XII DKV 1', 'DKV']
   ];
   samples.forEach(function (s, idx) {

@@ -188,7 +188,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <div className="flex justify-between gap-2">
                   <span className="text-sky-200">Program Keahlian</span>
                   <span className="font-semibold text-white">
-                    6 Program (KUL, BUS, KEC, HOT, APHP, DKV)
+                    Desain Komunikasi Visual (DKV)
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -246,23 +246,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <KeyRound className="w-4 h-4 shrink-0" />
                 <span>Admin / Kaprog{setting?.instruktur_login_aktif ? ' / DUDIKA' : ''}</span>
               </button>
-              {setting?.siswa_login_aktif && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('siswa');
-                    setErrorMsg('');
-                  }}
-                  className={`flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
-                    activeTab === 'siswa'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Users className="w-4 h-4 shrink-0" />
-                  <span>Siswa</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('siswa');
+                  setErrorMsg('');
+                }}
+                className={`flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+                  activeTab === 'siswa'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Users className="w-4 h-4 shrink-0" />
+                <span>Siswa DKV</span>
+              </button>
             </div>
 
             {publicError && (
@@ -406,9 +404,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     <label htmlFor="pass-guru" className="block text-sm font-medium text-slate-700">
                       Password
                     </label>
-                    <span className="text-xs text-slate-500">
-                      Password awal guru: <strong className="font-mono text-slate-700">PKL26</strong>
-                    </span>
                   </div>
                   <div className="relative">
                     <input
@@ -496,12 +491,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </form>
             )}
 
-            {/* TAB 3: SISWA (OPSIONAL) */}
+            {/* TAB 3: SISWA DKV */}
             {activeTab === 'siswa' && (
               <form onSubmit={handleSiswaLogin} className="space-y-4">
+                <div className="p-3 rounded-lg bg-sky-50 border border-sky-200 text-xs text-sky-900">
+                  Peserta didik DKV masuk menggunakan <strong>NISN masing-masing</strong> sebagai
+                  Username dan Password untuk melihat status Penilaian Pendaftaran Kembali, Guru
+                  Pembimbing, dan DUDI.
+                </div>
                 <div>
                   <label htmlFor="nisn-input" className="block text-sm font-medium text-slate-700 mb-1.5">
-                    NISN Peserta Didik
+                    NISN Peserta Didik DKV
                   </label>
                   <input
                     id="nisn-input"
@@ -509,20 +509,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     inputMode="numeric"
                     value={nisn}
                     onChange={(e) => setNisn(e.target.value)}
-                    placeholder="Contoh: 0084512001"
+                    placeholder="Contoh: 0085200001"
                     className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
                   />
                 </div>
                 <div>
                   <label htmlFor="siswa-pass" className="block text-sm font-medium text-slate-700 mb-1.5">
-                    Password (default: NISN Anda)
+                    Password (NISN Anda)
                   </label>
                   <input
                     id="siswa-pass"
                     type="password"
                     value={siswaPass}
                     onChange={(e) => setSiswaPass(e.target.value)}
-                    placeholder="Masukkan NISN"
+                    placeholder="Masukkan NISN Anda"
                     className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
                   />
                 </div>
@@ -532,7 +532,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] disabled:opacity-60 rounded-lg transition-colors"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Lihat Status Nilai PKL</span>
+                  <span>Cek Status Pendaftaran Kembali</span>
                 </button>
               </form>
             )}
