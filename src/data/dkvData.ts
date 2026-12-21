@@ -212,3 +212,76 @@ export function isGuruInERaportTable(guruId?: string, guruNama?: string): boolea
   return getERaportDudisForGuru(guruId, guruNama).length > 0;
 }
 
+export interface SyaratPendaftaranKembaliItem {
+  key:
+    | 'laporan_lengkap'
+    | 'jurnal_lengkap'
+    | 'nilai_eraport_masuk'
+    | 'lulus_penampilan'
+    | 'lulus_atribut'
+    | 'bawa_atk';
+  no: number;
+  shortLabel: string;
+  title: string;
+  detail: string;
+}
+
+export const SYARAT_PENDAFTARAN_KEMBALI_DKV: SyaratPendaftaranKembaliItem[] = [
+  {
+    key: 'laporan_lengkap',
+    no: 1,
+    shortLabel: 'Laporan',
+    title: 'Memasukkan Laporan',
+    detail: 'Sudah di TTD Pembimbing, Instruktur DUDI, Ketua Jurusan dan terjilid Buku',
+  },
+  {
+    key: 'jurnal_lengkap',
+    no: 2,
+    shortLabel: 'Jurnal',
+    title: 'Memasukkan Jurnal',
+    detail: 'Diisi Lengkap dengan TTD & CAP DUDI',
+  },
+  {
+    key: 'nilai_eraport_masuk',
+    no: 3,
+    shortLabel: 'e-Raport',
+    title: 'Nilai PKL Masuk e-Raport',
+    detail: 'Memastikan Nilai PKL Sudah Masuk dalam Eraport (Komunikasi dengan Pembimbing)',
+  },
+  {
+    key: 'lulus_penampilan',
+    no: 4,
+    shortLabel: 'Penampilan',
+    title: 'Lulus Uji Penampilan',
+    detail: 'KUKU, RAMBUT RAPIH DAN SESUAI PERATURAN SEKOLAH',
+  },
+  {
+    key: 'lulus_atribut',
+    no: 5,
+    shortLabel: 'Atribut',
+    title: 'Lulus Uji Atribut',
+    detail: 'Atribut Lengkap dan sesuai Tingkat, Sepatu Hitam, Baju Rapih dan Sopan',
+  },
+  {
+    key: 'bawa_atk',
+    no: 6,
+    shortLabel: 'Alat Tulis',
+    title: 'Membawa Alat Tulis Menulis',
+    detail: 'Tas, Buku, Bolpoin',
+  },
+];
+
+export function isAbdulRahmanBahsoan(user?: {
+  guru_id?: string;
+  nama?: string;
+  peran?: string;
+  username?: string;
+}): boolean {
+  if (!user) return false;
+  if (String(user.guru_id || '').trim() === 'GRU-DKV-02') return true;
+  const norm = normalizePersonName(user.nama || '');
+  if (norm.includes('ABDUL RAHMAN BAHSOAN')) return true;
+  return false;
+}
+
+

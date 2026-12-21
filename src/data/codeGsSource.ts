@@ -39,6 +39,7 @@ var SHEETS = {
   NILAI_B: ['id', 'penempatan_id', 'skor_1', 'skor_2', 'skor_3', 'skor_4', 'desk_1', 'desk_2', 'desk_3', 'desk_4', 'rata_rata', 'sakit', 'ijin', 'alpa', 'keterangan', 'locked', 'tgl_input', 'input_oleh', 'created_at', 'updated_at', 'updated_by'],
   NILAI_C: ['id', 'penempatan_id', 'skor_1', 'skor_2', 'skor_3', 'skor_4', 'desk_1', 'desk_2', 'desk_3', 'desk_4', 'rata_rata', 'locked', 'tgl_input', 'input_oleh', 'created_at', 'updated_at', 'updated_by'],
   REKAP: ['penempatan_id', 'A_rata', 'B_rata', 'C_rata', 'nilai_akhir', 'predikat', 'status_kelengkapan', 'tgl_hitung', 'tp1_A', 'tp1_B', 'tp1_C', 'tp1_akhir', 'tp2_A', 'tp2_B', 'tp2_C', 'tp2_akhir', 'tp3_A', 'tp3_B', 'tp3_C', 'tp3_akhir', 'tp4_A', 'tp4_B', 'tp4_C', 'tp4_akhir', 'created_at', 'updated_at', 'updated_by'],
+  PENDAFTARAN_KEMBALI: ['siswa_id', 'laporan_lengkap', 'jurnal_lengkap', 'nilai_eraport_masuk', 'lulus_penampilan', 'lulus_atribut', 'bawa_atk', 'skor', 'status', 'catatan', 'penilai', 'tgl_penilaian', 'created_at', 'updated_at', 'updated_by'],
   LOG: ['id', 'waktu', 'user', 'aksi', 'target', 'keterangan', 'created_at', 'updated_at', 'updated_by']
 };
 
@@ -191,8 +192,8 @@ function doPost(e) {
       'gantiPassword', 'updateProfilGuru', 'resetPasswordGuru', 'saveSiswa', 'deleteSiswa', 'importSiswa',
       'saveDudika', 'updateInstrukturDudika', 'deleteDudika', 'savePenempatan', 'batchPenempatan', 'deletePenempatan',
       'saveNilaiA', 'saveNilaiB', 'saveNilaiC', 'lockNilai', 'saveSetting',
-      'saveProgram', 'saveTP', 'manageUser', 'manageGuru', 'seedSampleData', 'seedDataDKV',
-      'clearSampleData', 'archiveYear'
+      'saveProgram', 'saveTP', 'manageUser', 'manageGuru', 'savePendaftaranKembali',
+      'seedSampleData', 'seedDataDKV', 'clearSampleData', 'archiveYear'
     ];
     var needsLock = writeActions.indexOf(action) !== -1;
     if (needsLock) {
@@ -207,6 +208,10 @@ function doPost(e) {
           return jsonOut_(handleGetFullData_(session));
         case 'getERaportData':
           return jsonOut_(handleGetERaportData_(session));
+        case 'getPendaftaranKembaliDkv':
+          return jsonOut_(handleGetPendaftaranKembaliDkv_(session));
+        case 'savePendaftaranKembali':
+          return jsonOut_(handleSavePendaftaranKembali_(session, payload));
         case 'getRaport':
           return jsonOut_(handleGetRaport_(session, payload));
         case 'gantiPassword':
@@ -767,6 +772,111 @@ function handleGetERaportData_(session) {
       logs: []
     }
   };
+}
+
+function isAbdulRahmanBahsoanServer_(user) {
+  if (!user) return false;
+  if (String(user.guru_id || '').trim() === 'GRU-DKV-02') return true;
+  var norm = String(user.nama || '').toUpperCase().replace(/,.*$/g, '').replace(/[^A-Z0-9]+/g, ' ').trim();
+  return norm.indexOf('ABDUL RAHMAN BAHSOAN') !== -1;
+}
+
+function ensurePendaftaranKembaliSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('PENDAFTARAN_KEMBALI');
+  if (!sheet) {
+    sheet = ss.insertSheet('PENDAFTARAN_KEMBALI');
+    sheet.appendRow(SHEETS.PENDAFTARAN_KEMBALI);
+    sheet.getRange(1, 1, 1, SHEETS.PENDAFTARAN_KEMBALI.length).setFontWeight('bold').setBackground('#e2e8f0');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function handleGetPendaftaranKembaliDkv_(session) {
+  if (!isAbdulRahmanBahsoanServer_(session.user) && session.user.peran !== 'admin') {
+    return { ok: false, message: 'Hanya Ketua Jurusan DKV (Abdul Rahman Bahsoan) yang dapat mengakses data ini.' };
+  }
+  ensurePendaftaranKembaliSheet_();
+  var setting = getSettingMap_();
+  var programs = getRows_('PROGRAM');
+  var tps = getRows_('TP');
+  var gurus = getRows_('GURU').map(sanitizeGuru_);
+  var siswas = getRows_('SISWA').filter(function (s) {
+    return String(s.program_kode) === 'DKV' && s.aktif !== false && String(s.aktif).toUpperCase() !== 'FALSE';
+  });
+  var sIds = {};
+  siswas.forEach(function (s) { sIds[s.id] = true; });
+  var dudikas = getRows_('DUDIKA');
+  var penempatans = getRows_('PENEMPATAN').filter(function (p) { return Boolean(sIds[p.siswa_id]); });
+  var pIds = {};
+  penempatans.forEach(function (p) { pIds[p.id] = true; });
+  var nilaiA = getRows_('NILAI_A').filter(function (n) { return Boolean(pIds[n.penempatan_id]); });
+  var nilaiB = getRows_('NILAI_B').filter(function (n) { return Boolean(pIds[n.penempatan_id]); });
+  var nilaiC = getRows_('NILAI_C').filter(function (n) { return Boolean(pIds[n.penempatan_id]); });
+  var rekaps = penempatans.map(function (p) {
+    var a = nilaiA.filter(function (x) { return x.penempatan_id === p.id; })[0];
+    var b = nilaiB.filter(function (x) { return x.penempatan_id === p.id; })[0];
+    var c = nilaiC.filter(function (x) { return x.penempatan_id === p.id; })[0];
+    return computeRekapServer_(p.id, a, b, c, setting);
+  });
+  var pendaftaranKembali = getRows_('PENDAFTARAN_KEMBALI');
+  return {
+    ok: true,
+    data: {
+      setting: setting,
+      programs: programs,
+      tps: tps,
+      users: [],
+      gurus: gurus,
+      siswas: siswas,
+      dudikas: dudikas,
+      penempatans: penempatans,
+      nilaiA: nilaiA,
+      nilaiB: nilaiB,
+      nilaiC: nilaiC,
+      rekaps: rekaps,
+      pendaftaranKembali: pendaftaranKembali,
+      logs: []
+    }
+  };
+}
+
+function handleSavePendaftaranKembali_(session, payload) {
+  if (!isAbdulRahmanBahsoanServer_(session.user) && session.user.peran !== 'admin') {
+    return { ok: false, message: 'Akses ditolak. Hanya Abdul Rahman Bahsoan (Kajur DKV) yang berhak menilai.' };
+  }
+  ensurePendaftaranKembaliSheet_();
+  var siswaId = String(payload.siswa_id || '').trim();
+  if (!siswaId) return { ok: false, message: 'ID Siswa wajib diisi.' };
+  var toB = function (v) { return v === true || String(v).toUpperCase() === 'TRUE'; };
+  var c1 = toB(payload.laporan_lengkap);
+  var c2 = toB(payload.jurnal_lengkap);
+  var c3 = toB(payload.nilai_eraport_masuk);
+  var c4 = toB(payload.lulus_penampilan);
+  var c5 = toB(payload.lulus_atribut);
+  var c6 = toB(payload.bawa_atk);
+  var count = (c1 ? 1 : 0) + (c2 ? 1 : 0) + (c3 ? 1 : 0) + (c4 ? 1 : 0) + (c5 ? 1 : 0) + (c6 ? 1 : 0);
+  var catatan = String(payload.catatan || '').trim();
+  var status = count === 6 ? 'LULUS' : ((count > 0 || catatan) ? 'BELUM_LENGKAP' : 'BELUM_DIPERIKSA');
+  var now = new Date().toISOString();
+  var rec = {
+    siswa_id: siswaId,
+    laporan_lengkap: c1,
+    jurnal_lengkap: c2,
+    nilai_eraport_masuk: c3,
+    lulus_penampilan: c4,
+    lulus_atribut: c5,
+    bawa_atk: c6,
+    skor: Math.round((count / 6) * 100),
+    status: status,
+    catatan: catatan,
+    penilai: session.user.nama,
+    tgl_penilaian: now
+  };
+  upsertRow_('PENDAFTARAN_KEMBALI', 'siswa_id', siswaId, rec, session.user.nama);
+  appendLog_(session.user.nama, 'PENILAIAN_PENDAFTARAN_KEMBALI', siswaId, count + '/6 syarat (' + status + ')');
+  return { ok: true, data: rec, message: 'Penilaian pendaftaran kembali tersimpan ke Spreadsheet.' };
 }
 
 function sanitizeUser_(u) {

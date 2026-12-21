@@ -3,6 +3,7 @@ import {
   AlertCircle,
   BookOpenCheck,
   ClipboardCheck,
+  ClipboardList,
   FileBarChart2,
   LayoutDashboard,
   Loader2,
@@ -34,10 +35,11 @@ import { InputNilaiView } from './components/InputNilaiView';
 import { RekapNilaiView } from './components/RekapNilaiView';
 import { CetakRaportView } from './components/CetakRaportView';
 import { GuruERaportView } from './components/GuruERaportView';
+import { KajurPendaftaranKembaliView } from './components/KajurPendaftaranKembaliView';
 import { ProfilView } from './components/ProfilView';
 import { PengaturanView } from './components/PengaturanView';
 import { LogoSekolah } from './components/SchoolEmblems';
-import { isGuruInERaportTable } from './data/dkvData';
+import { isAbdulRahmanBahsoan, isGuruInERaportTable } from './data/dkvData';
 
 const REALTIME_SYNC_INTERVAL_MS = 15000; // Sinkronisasi otomatis setiap 15 detik antar perangkat
 
@@ -218,6 +220,11 @@ export default function App() {
     return isGuruInERaportTable(session.user.guru_id, session.user.nama);
   }, [session?.user.peran, session?.user.guru_id, session?.user.nama]);
 
+  const canAccessKajurPendaftaran = useMemo(() => {
+    if (!session?.user) return false;
+    return isAbdulRahmanBahsoan(session.user);
+  }, [session?.user]);
+
   const navItems = useMemo(() => {
     const role = session?.user.peran;
     const items: Array<{
@@ -255,6 +262,15 @@ export default function App() {
       });
     }
 
+    if (canAccessKajurPendaftaran) {
+      items.push({
+        id: 'kajur_pendaftaran',
+        label: 'Pendaftaran XII (Kajur)',
+        shortLabel: 'Daftar XII',
+        icon: ClipboardList,
+      });
+    }
+
     if (role !== 'siswa') {
       items.push({ id: 'profil', label: 'Profil & Password', shortLabel: 'Profil', icon: UserCircle });
     }
@@ -264,7 +280,7 @@ export default function App() {
     }
 
     return items;
-  }, [session?.user.peran, canAccessGuruERaport]);
+  }, [session?.user.peran, canAccessGuruERaport, canAccessKajurPendaftaran]);
 
   // Show LoginPage when not authenticated
   if (!session) {
@@ -496,6 +512,14 @@ export default function App() {
                 />
               )}
 
+              {activeNav === 'kajur_pendaftaran' && canAccessKajurPendaftaran && (
+                <KajurPendaftaranKembaliView
+                  data={appData}
+                  session={session}
+                  onNotify={notify}
+                />
+              )}
+
               {activeNav === 'profil' && (
                 <ProfilView
                   session={session}
@@ -561,10 +585,10 @@ export default function App() {
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="no-print md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex items-center justify-around px-1 h-14 overflow-x-auto"
+        className="no-print md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex items-center justify-between px-1 h-14 overflow-x-auto"
         aria-label="Navigasi utama"
       >
-        {navItems.slice(0, 6).map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeNav === item.id;
           return (
@@ -572,12 +596,12 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => handleNavigate(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 min-w-[54px] text-[10px] font-medium transition-colors ${
+              className={`flex-1 flex flex-col items-center justify-center gap-0.5 px-2 py-1 min-w-[56px] text-[10px] font-medium transition-colors shrink-0 ${
                 active ? 'text-[#0F4C81]' : 'text-slate-500'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span className="truncate max-w-[60px]">{item.shortLabel}</span>
+              <span className="truncate max-w-[64px]">{item.shortLabel}</span>
             </button>
           );
         })}

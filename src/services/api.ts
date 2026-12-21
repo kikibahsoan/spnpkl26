@@ -258,6 +258,37 @@ function normalizeNilaiRow(row: Record<string, unknown>, hasKehadiran: boolean) 
     }));
   }
 
+  if (Array.isArray(obj.pendaftaranKembali)) {
+    obj.pendaftaranKembali = obj.pendaftaranKembali.map((r: Record<string, unknown>) => {
+      const checks = [
+        toBool(r.laporan_lengkap, false),
+        toBool(r.jurnal_lengkap, false),
+        toBool(r.nilai_eraport_masuk, false),
+        toBool(r.lulus_penampilan, false),
+        toBool(r.lulus_atribut, false),
+        toBool(r.bawa_atk, false),
+      ];
+      const count = checks.filter(Boolean).length;
+      const skor = Math.round((count / 6) * 100);
+      const status =
+        count === 6 ? 'LULUS' : count > 0 || toStr(r.catatan).trim() ? 'BELUM_LENGKAP' : 'BELUM_DIPERIKSA';
+      return {
+        siswa_id: toStr(r.siswa_id),
+        laporan_lengkap: checks[0],
+        jurnal_lengkap: checks[1],
+        nilai_eraport_masuk: checks[2],
+        lulus_penampilan: checks[3],
+        lulus_atribut: checks[4],
+        bawa_atk: checks[5],
+        skor,
+        status,
+        catatan: toStr(r.catatan),
+        penilai: toStr(r.penilai),
+        tgl_penilaian: toStr(r.tgl_penilaian),
+      };
+    });
+  }
+
   if (Array.isArray(obj.logs)) {
     obj.logs = obj.logs.map((l: Record<string, unknown>) => ({
       ...l,

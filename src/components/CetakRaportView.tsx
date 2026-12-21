@@ -16,18 +16,13 @@ import {
 import { AuthSession, FullAppData, NavSection, RaportBundle } from '../types/pkl';
 import { callApi } from '../services/api';
 import {
-  DEFAULT_TEKS_TP,
-  generateAutoDeskripsi,
-  getPredikat,
-  roundDisplay,
-} from '../utils/grading';
-import {
   DokumenNilaiA,
   DokumenNilaiB,
   DokumenNilaiC,
   DokumenRekapAkhir,
 } from './OfficialDocuments';
 import { exportSheetsToLegalPdf } from '../utils/pdfExport';
+import { generateCatatanRaportSmart, getBundleAiKey } from '../utils/aiCatatan';
 
 const AI_CATATAN_STORAGE_KEY = 'pkl_ai_catatan_raport_v1';
 
@@ -48,36 +43,6 @@ function saveCachedAiCatatan(map: Record<string, string>) {
   } catch {
     // ignore storage quota issues
   }
-}
-
-function stripNum(text: string | undefined | null): string {
-  return String(text || '').replace(/^\s*\d+\s*[.)\-:]\s*/, '').trim();
-}
-
-function getBundleAiKey(b: RaportBundle): string {
-  return JSON.stringify([
-    b.penempatan.id,
-    b.rekap.tp1_akhir,
-    b.rekap.tp2_akhir,
-    b.rekap.tp3_akhir,
-    b.rekap.tp4_akhir,
-    b.rekap.nilai_akhir,
-    b.nilaiA?.desk_1 || '',
-    b.nilaiA?.desk_2 || '',
-    b.nilaiA?.desk_3 || '',
-    b.nilaiA?.desk_4 || '',
-    b.nilaiB?.desk_1 || '',
-    b.nilaiB?.desk_2 || '',
-    b.nilaiB?.desk_3 || '',
-    b.nilaiB?.desk_4 || '',
-    b.nilaiC?.desk_1 || '',
-    b.nilaiC?.desk_2 || '',
-    b.nilaiC?.desk_3 || '',
-    b.nilaiC?.desk_4 || '',
-    b.nilaiA?.sakit ?? b.nilaiB?.sakit ?? 0,
-    b.nilaiA?.ijin ?? b.nilaiB?.ijin ?? 0,
-    b.nilaiA?.alpa ?? b.nilaiB?.alpa ?? 0,
-  ]);
 }
 
 interface CetakRaportViewProps {
@@ -276,107 +241,23 @@ export const CetakRaportView: React.FC<CetakRaportViewProps> = ({
 
   const generateAiCatatanForBundle = useCallback(
     async (bundle: RaportBundle, silentOnError: boolean): Promise<boolean> => {
-      if (!bundle.rekap.lengkap) return false;
       const cacheKey = getBundleAiKey(bundle);
       setAiLoadingKey(cacheKey);
-
-      const tpItems = [0, 1, 2, 3].map((idx) => {
-        const tujuan = stripNum(bundle.tps[idx]?.teks_tp || DEFAULT_TEKS_TP[idx]);
-        const akhir = [
-          bundle.rekap.tp1_akhir,
-          bundle.rekap.tp2_akhir,
-          bundle.rekap.tp3_akhir,
-          bundle.rekap.tp4_akhir,
-        ][idx];
-        const aDesk = [
-          bundle.nilaiA?.desk_1,
-          bundle.nilaiA?.desk_2,
-          bundle.nilaiA?.desk_3,
-          bundle.nilaiA?.desk_4,
-        ][idx]?.trim();
-        const bDesk = [
-          bundle.nilaiB?.desk_1,
-          bundle.nilaiB?.desk_2,
-          bundle.nilaiB?.desk_3,
-          bundle.nilaiB?.desk_4,
-        ][idx]?.trim();
-        const cDesk = [
-          bundle.nilaiC?.desk_1,
-          bundle.nilaiC?.desk_2,
-          bundle.nilaiC?.desk_3,
-          bundle.nilaiC?.desk_4,
-        ][idx]?.trim();
-        const deskripsi =
-          aDesk ||
-          bDesk ||
-          cDesk ||
-          (akhir !== null ? generateAutoDeskripsi(akhir, tujuan, bundle.setting) : '');
-        return {
-          tujuan,
-          skor: roundDisplay(akhir),
-          deskripsi,
-        };
-      });
-
-      const pred = getPredikat(bundle.rekap.nilai_akhir);
-
       try {
-        const resp = await fetch('/api/gemini/catatan-raport', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            namaSiswa: bundle.siswa.nama,
-            kelas: bundle.siswa.kelas,
-            programKeahlian: bundle.program.nama_dicetak,
-            tempatPkl: bundle.dudika.nama_tempat,
-            proyek: bundle.penempatan.proyek || bundle.dudika.bidang_usaha || '',
-            nilaiAkhir: roundDisplay(bundle.rekap.nilai_akhir),
-            predikat: pred.huruf ? `${pred.huruf} - ${pred.kategori}` : '',
-            tpItems,
-            kehadiran: {
-              sakit: bundle.nilaiA?.sakit ?? bundle.nilaiB?.sakit ?? 0,
-              ijin: bundle.nilaiA?.ijin ?? bundle.nilaiB?.ijin ?? 0,
-              alpa: bundle.nilaiA?.alpa ?? bundle.nilaiB?.alpa ?? 0,
-            },
-          }),
-        });
-
-        const contentType = resp.headers.get('content-type') || '';
-        if (!contentType.includes('application/json')) {
+        const res = await generateCatatanRaportSmart(bundle);
+        if (!res.ok || !res.catatan) {
           if (!silentOnError) {
-            onNotify(
-              'error',
-              'Layanan AI Catatan Raport hanya tersedia pada server aplikasi aktif.'
-            );
+            onNotify('error', res.message || 'Gagal membuat catatan raport AI.');
           }
           return false;
         }
-
-        const json = (await resp.json()) as {
-          ok?: boolean;
-          catatan?: string;
-          message?: string;
-        };
-
-        if (!resp.ok || !json.ok || !json.catatan) {
-          if (!silentOnError) {
-            onNotify('error', json.message || 'Gagal membuat catatan raport AI.');
-          }
-          return false;
-        }
-
-        const catatan = json.catatan.trim();
+        const catatan = res.catatan;
         setAiCatatanMap((prev) => {
           const next = { ...prev, [cacheKey]: catatan };
           saveCachedAiCatatan(next);
           return next;
         });
         return true;
-      } catch {
-        if (!silentOnError) {
-          onNotify('error', 'Tidak dapat terhubung ke layanan AI Catatan Raport.');
-        }
-        return false;
       } finally {
         setAiLoadingKey((prev) => (prev === cacheKey ? null : prev));
       }

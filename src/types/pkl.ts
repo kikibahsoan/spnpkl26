@@ -278,6 +278,25 @@ export interface RaportBundle {
   setting: SchoolSetting;
 }
 
+export interface PendaftaranKembaliRecord {
+  siswa_id: string;
+  laporan_lengkap: boolean;
+  jurnal_lengkap: boolean;
+  nilai_eraport_masuk: boolean;
+  lulus_penampilan: boolean;
+  lulus_atribut: boolean;
+  bawa_atk: boolean;
+  skor: number;
+  status: 'LULUS' | 'BELUM_LENGKAP' | 'BELUM_DIPERIKSA';
+  catatan: string;
+  penilai: string;
+  tgl_penilaian: string;
+}
+
+export interface PendaftaranKembaliData extends FullAppData {
+  pendaftaranKembali: PendaftaranKembaliRecord[];
+}
+
 export type NavSection =
   | 'dashboard'
   | 'master'
@@ -286,5 +305,6 @@ export type NavSection =
   | 'rekap'
   | 'cetak'
   | 'guru_eraport'
+  | 'kajur_pendaftaran'
   | 'profil'
   | 'pengaturan';

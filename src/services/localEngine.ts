@@ -8,6 +8,7 @@ import {
   NilaiAB,
   NilaiC,
   Penempatan,
+  PendaftaranKembaliRecord,
   ProgramKeahlian,
   PublicMasterData,
   RaportBundle,
@@ -29,6 +30,7 @@ import {
   DKV_GURU_LIST,
   DKV_RAW_RECORDS,
   getERaportDudisForGuru,
+  isAbdulRahmanBahsoan,
   makeDudiKey,
   normalizeDudiBaseName,
 } from '../data/dkvData';
@@ -51,6 +53,7 @@ interface LocalDB {
   nilaiA: NilaiAB[];
   nilaiB: NilaiAB[];
   nilaiC: NilaiC[];
+  pendaftaranKembali?: PendaftaranKembaliRecord[];
   logs: LogEntry[];
   archives?: Array<{ label: string; created_at: string; count_penempatan: number }>;
   dkv_loaded?: boolean;
@@ -1134,6 +1137,99 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
 
     case 'getERaportData': {
       return buildERaportData(db, session);
+    }
+
+    case 'getPendaftaranKembaliDkv': {
+      if (!isAbdulRahmanBahsoan(session.user) && role !== 'admin') {
+        return {
+          ok: false,
+          message:
+            'Penilaian Pendaftaran Kembali XII DKV hanya dapat diakses oleh Ketua Jurusan DKV (Abdul Rahman Bahsoan).',
+        };
+      }
+      const siswas = db.siswas.filter((s) => s.program_kode === 'DKV' && s.aktif);
+      const sIds = new Set(siswas.map((s) => s.id));
+      const penempatans = db.penempatans.filter((p) => sIds.has(p.siswa_id));
+      const pIds = new Set(penempatans.map((p) => p.id));
+      const nilaiA = db.nilaiA.filter((n) => pIds.has(n.penempatan_id));
+      const nilaiB = db.nilaiB.filter((n) => pIds.has(n.penempatan_id));
+      const nilaiC = db.nilaiC.filter((n) => pIds.has(n.penempatan_id));
+      const rekaps = penempatans.map((p) => {
+        const a = nilaiA.find((x) => x.penempatan_id === p.id);
+        const b = nilaiB.find((x) => x.penempatan_id === p.id);
+        const c = nilaiC.find((x) => x.penempatan_id === p.id);
+        return computeRekap(p.id, a, b, c, db.setting);
+      });
+      return {
+        ok: true,
+        data: {
+          setting: { ...db.setting },
+          programs: [...db.programs],
+          tps: [...db.tps],
+          users: [],
+          gurus: db.gurus.map(sanitizeGuru),
+          siswas,
+          dudikas: [...db.dudikas],
+          penempatans,
+          nilaiA,
+          nilaiB,
+          nilaiC,
+          rekaps,
+          pendaftaranKembali: [...(db.pendaftaranKembali || [])],
+          logs: [],
+        },
+      };
+    }
+
+    case 'savePendaftaranKembali': {
+      if (!isAbdulRahmanBahsoan(session.user) && role !== 'admin') {
+        return {
+          ok: false,
+          message:
+            'Hanya Ketua Jurusan DKV (Abdul Rahman Bahsoan) yang dapat menyimpan penilaian Pendaftaran Kembali.',
+        };
+      }
+      const siswaId = String(payload.siswa_id || '').trim();
+      if (!siswaId) return { ok: false, message: 'ID Siswa wajib diisi.' };
+      const checks = [
+        Boolean(payload.laporan_lengkap),
+        Boolean(payload.jurnal_lengkap),
+        Boolean(payload.nilai_eraport_masuk),
+        Boolean(payload.lulus_penampilan),
+        Boolean(payload.lulus_atribut),
+        Boolean(payload.bawa_atk),
+      ];
+      const count = checks.filter(Boolean).length;
+      const catatan = String(payload.catatan || '').trim();
+      const status: PendaftaranKembaliRecord['status'] =
+        count === 6 ? 'LULUS' : count > 0 || catatan ? 'BELUM_LENGKAP' : 'BELUM_DIPERIKSA';
+      const rec: PendaftaranKembaliRecord = {
+        siswa_id: siswaId,
+        laporan_lengkap: checks[0],
+        jurnal_lengkap: checks[1],
+        nilai_eraport_masuk: checks[2],
+        lulus_penampilan: checks[3],
+        lulus_atribut: checks[4],
+        bawa_atk: checks[5],
+        skor: Math.round((count / 6) * 100),
+        status,
+        catatan,
+        penilai: actor,
+        tgl_penilaian: now,
+      };
+      if (!db.pendaftaranKembali) db.pendaftaranKembali = [];
+      const idx = db.pendaftaranKembali.findIndex((r) => r.siswa_id === siswaId);
+      if (idx >= 0) db.pendaftaranKembali[idx] = rec;
+      else db.pendaftaranKembali.push(rec);
+      pushLog(
+        db,
+        actor,
+        'PENILAIAN_PENDAFTARAN_KEMBALI',
+        siswaId,
+        `Kajur DKV: ${count}/6 syarat terpenuhi (${status})`
+      );
+      saveDB(db);
+      return { ok: true, data: rec, message: 'Penilaian pendaftaran kembali tersimpan.' };
     }
 
     case 'getRaport': {

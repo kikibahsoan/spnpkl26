@@ -27,6 +27,7 @@ import {
   isValidScore,
   roundDisplay,
 } from '../utils/grading';
+import { generateKeteranganPklSmart } from '../utils/aiCatatan';
 
 interface InputNilaiViewProps {
   data: FullAppData;
@@ -498,49 +499,30 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
 
     setGeneratingAi(true);
     try {
-      const response = await fetch('/api/gemini/keterangan-pkl', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          namaSiswa: currentItem.siswa?.nama || '',
-          kelas: currentItem.siswa?.kelas || '',
-          programKeahlian: program?.nama || currentItem.siswa?.program_kode || '',
-          tempatPkl: currentItem.dudika?.nama_tempat || '',
-          komponen: tab,
-          elemen: [0, 1, 2, 3].map((idx) => ({
-            label: elementLabels[idx],
-            skor: isValidScore(scores[idx]) ? scores[idx] : null,
-          })),
-          rataRata: liveRata,
-          predikat: livePredikat.huruf
-            ? `${livePredikat.huruf} - ${livePredikat.kategori}`
-            : '',
-          kehadiran: {
-            sakit: Math.max(0, Number(draft.sakit || 0)),
-            ijin: Math.max(0, Number(draft.ijin || 0)),
-            alpa: Math.max(0, Number(draft.alpa || 0)),
-          },
-        }),
+      const result = await generateKeteranganPklSmart({
+        namaSiswa: currentItem.siswa?.nama || '',
+        kelas: currentItem.siswa?.kelas || '',
+        programKeahlian: program?.nama || currentItem.siswa?.program_kode || '',
+        tempatPkl: currentItem.dudika?.nama_tempat || '',
+        komponen: tab,
+        elemen: [0, 1, 2, 3].map((idx) => ({
+          label: elementLabels[idx],
+          skor: isValidScore(scores[idx]) ? scores[idx] : null,
+        })),
+        rataRata: liveRata,
+        predikat: livePredikat.huruf
+          ? `${livePredikat.huruf} - ${livePredikat.kategori}`
+          : '',
+        kehadiran: {
+          sakit: Math.max(0, Number(draft.sakit || 0)),
+          ijin: Math.max(0, Number(draft.ijin || 0)),
+          alpa: Math.max(0, Number(draft.alpa || 0)),
+        },
       });
 
       if (aiReqIdRef.current !== reqId) return;
 
-      const contentType = response.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        onNotify(
-          'error',
-          'Layanan Generate AI tidak tersedia di server ini. Pastikan aplikasi dijalankan melalui server aktif.'
-        );
-        return;
-      }
-
-      const result = (await response.json()) as {
-        ok?: boolean;
-        keterangan?: string;
-        message?: string;
-      };
-
-      if (!response.ok || !result.ok || !result.keterangan) {
+      if (!result.ok || !result.keterangan) {
         onNotify('error', result.message || 'Gagal membuat keterangan tambahan dengan AI.');
         return;
       }
@@ -551,12 +533,6 @@ export const InputNilaiView: React.FC<InputNilaiViewProps> = ({
       onNotify(
         'success',
         'Keterangan tambahan berhasil dibuat AI. Silakan tinjau lalu klik Simpan.'
-      );
-    } catch {
-      if (aiReqIdRef.current !== reqId) return;
-      onNotify(
-        'error',
-        'Tidak dapat terhubung ke layanan Generate AI. Periksa koneksi internet atau server aplikasi.'
       );
     } finally {
       if (aiReqIdRef.current === reqId) {
