@@ -30,6 +30,7 @@ import {
   DKV_GURU_LIST,
   DKV_RAW_RECORDS,
   getERaportDudisForGuru,
+  getOfficialDkvNisn,
   isAbdulRahmanBahsoan,
   makeDudiKey,
   normalizeDudiBaseName,
@@ -57,6 +58,7 @@ interface LocalDB {
   logs: LogEntry[];
   archives?: Array<{ label: string; created_at: string; count_penempatan: number }>;
   dkv_loaded?: boolean;
+  dkv_nisn_synced_v1?: boolean;
 }
 
 function generateSalt(): string {
@@ -270,7 +272,7 @@ async function populateDkvData(db: LocalDB, actor: string) {
   for (let i = 0; i < DKV_RAW_RECORDS.length; i++) {
     const row = DKV_RAW_RECORDS[i];
     const sisId = `SIS-DKV-${String(row.no).padStart(2, '0')}`;
-    const nisn = `0085200${String(row.no).padStart(3, '0')}`;
+    const nisn = getOfficialDkvNisn(row.nama, row.no);
     const isDO = row.keterangan.trim().toUpperCase() === 'DO';
 
     const existingSiswa = db.siswas.find(
@@ -296,6 +298,11 @@ async function populateDkvData(db: LocalDB, actor: string) {
       });
     } else {
       existingSiswa.aktif = !isDO;
+      if (nisn && existingSiswa.nisn !== nisn) {
+        existingSiswa.nisn = nisn;
+        existingSiswa.updated_at = now;
+        existingSiswa.updated_by = actor;
+      }
     }
 
     const penId = `PEN-DKV-${String(row.no).padStart(2, '0')}`;
@@ -333,6 +340,7 @@ async function populateDkvData(db: LocalDB, actor: string) {
   }
 
   db.dkv_loaded = true;
+  db.dkv_nisn_synced_v1 = true;
   pushLog(
     db,
     actor,
@@ -631,6 +639,31 @@ async function loadDB(): Promise<LocalDB> {
         parsed.gurus = parsed.gurus.filter((g) => g.program_kode === 'DKV');
         parsed.tps = parsed.tps.filter((t) => t.program_kode === 'DKV');
         parsed.users = parsed.users.filter((u) => u.peran === 'admin' || u.program_kode === 'DKV');
+        dirty = true;
+      }
+      if (!parsed.dkv_nisn_synced_v1) {
+        let updatedNisnCount = 0;
+        const nowIso = new Date().toISOString();
+        parsed.siswas.forEach((s) => {
+          if (s.program_kode !== 'DKV') return;
+          const official = getOfficialDkvNisn(s.nama);
+          if (official && s.nisn !== official) {
+            s.nisn = official;
+            s.updated_at = nowIso;
+            s.updated_by = 'Sistem (Update NISN)';
+            updatedNisnCount++;
+          }
+        });
+        parsed.dkv_nisn_synced_v1 = true;
+        if (updatedNisnCount > 0) {
+          pushLog(
+            parsed,
+            'Sistem',
+            'UPDATE_NISN_DKV',
+            'SISWA',
+            `${updatedNisnCount} NISN siswa DKV diperbarui sesuai daftar resmi.`
+          );
+        }
         dirty = true;
       }
       if (!parsed.setting.siswa_login_aktif) {

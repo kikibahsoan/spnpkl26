@@ -1135,7 +1135,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({
               rows={7}
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
-              placeholder={`0085200001\tAbd. Gani Poiyo\tXII DKV 2\tDKV\n0085200002\tFirawaty Idrus\tXII DKV 1\tDKV`}
+              placeholder={`0089783337\tAbd. Gani Poiyo\tXII DKV 2\tDKV\n0092769062\tFirawaty Idrus\tXII DKV 1\tDKV`}
               className="w-full p-3 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/25"
             />
             <div className="flex justify-end gap-2">

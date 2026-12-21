@@ -509,7 +509,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     inputMode="numeric"
                     value={nisn}
                     onChange={(e) => setNisn(e.target.value)}
-                    placeholder="Contoh: 0085200001"
+                    placeholder="Masukkan 10 digit NISN"
                     className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
                   />
                 </div>

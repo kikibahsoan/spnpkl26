@@ -74,8 +74,8 @@ function toBool(v: unknown, defaultVal = true): boolean {
 }
 
 function normalizeNisn(v: unknown): string {
-  const s = toStr(v).trim();
-  // Google Sheets menghilangkan nol di depan pada NISN 10 digit seperti 0085200001 -> 85200001
+  const s = toStr(v).trim().replace(/^'+/, '');
+  // Google Sheets menghilangkan nol di depan pada NISN 10 digit seperti 0085241238 -> 85241238
   if (/^\d{8,9}$/.test(s)) return s.padStart(10, '0');
   return s;
 }

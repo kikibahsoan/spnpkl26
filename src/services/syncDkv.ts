@@ -1,5 +1,5 @@
 import { FullAppData } from '../types/pkl';
-import { DKV_GURU_LIST, DKV_RAW_RECORDS, makeDudiKey } from '../data/dkvData';
+import { DKV_GURU_LIST, DKV_RAW_RECORDS, getOfficialDkvNisn, makeDudiKey } from '../data/dkvData';
 import { callApi } from './api';
 
 export interface SyncDkvResult {
@@ -118,18 +118,18 @@ export async function syncDkvDataToBackend(
       );
     }
 
-    // 2c. Siswa DKV (72 siswa)
-    const existingSiswaNames = new Set(
+    // 2c. Siswa DKV (72 siswa) + Update NISN resmi bila berbeda
+    const existingSiswaByName = new Map(
       currentData.siswas
         .filter((s) => s.program_kode === 'DKV')
-        .map((s) => s.nama.trim().toUpperCase())
+        .map((s) => [s.nama.trim().toUpperCase(), s])
     );
     const existingNisns = new Set(currentData.siswas.map((s) => String(s.nisn).trim()));
     const siswaRows = DKV_RAW_RECORDS.filter((r) => {
-      const nisn = `0085200${String(r.no).padStart(3, '0')}`;
-      return !existingSiswaNames.has(r.nama.trim().toUpperCase()) && !existingNisns.has(nisn);
+      const nisn = getOfficialDkvNisn(r.nama, r.no);
+      return !existingSiswaByName.has(r.nama.trim().toUpperCase()) && !existingNisns.has(nisn);
     }).map((r) => ({
-      nisn: `0085200${String(r.no).padStart(3, '0')}`,
+      nisn: getOfficialDkvNisn(r.nama, r.no),
       nama: r.nama,
       kelas: r.kelas,
       program_kode: 'DKV',
@@ -139,6 +139,41 @@ export async function syncDkvDataToBackend(
     if (siswaRows.length > 0) {
       onProgress?.(`Menambahkan ${siswaRows.length} siswa DKV...`);
       await callApi('importSiswa', { rows: siswaRows }, token, { skipRefresh: true });
+    }
+
+    // Perbarui NISN siswa DKV yang sudah ada jika belum sesuai daftar resmi
+    const nisnUpdates = DKV_RAW_RECORDS.map((r) => ({
+      row: r,
+      existing: existingSiswaByName.get(r.nama.trim().toUpperCase()),
+      officialNisn: getOfficialDkvNisn(r.nama, r.no),
+    })).filter(
+      (item) =>
+        item.existing &&
+        item.officialNisn &&
+        String(item.existing.nisn || '').trim() !== item.officialNisn
+    );
+
+    for (let i = 0; i < nisnUpdates.length; i++) {
+      const { existing, officialNisn } = nisnUpdates[i];
+      if (!existing) continue;
+      onProgress?.(
+        `Memperbarui NISN (${i + 1}/${nisnUpdates.length}): ${existing.nama}`
+      );
+      await callApi(
+        'saveSiswa',
+        {
+          id: existing.id,
+          nisn: officialNisn,
+          nama: existing.nama,
+          kelas: existing.kelas,
+          program_kode: 'DKV',
+          tahun_ajaran: existing.tahun_ajaran || currentData.setting.tahun_ajaran,
+          aktif: existing.aktif !== false,
+          jenis_kelamin: existing.jenis_kelamin || '',
+        },
+        token,
+        { skipRefresh: true }
+      );
     }
 
     // 2d. Ambil ID terbaru dari server untuk menyusun/memperbarui Penempatan PKL
@@ -165,7 +200,7 @@ export async function syncDkvDataToBackend(
 
     for (let i = 0; i < DKV_RAW_RECORDS.length; i++) {
       const r = DKV_RAW_RECORDS[i];
-      const nisn = `0085200${String(r.no).padStart(3, '0')}`;
+      const nisn = getOfficialDkvNisn(r.nama, r.no);
       const sid = siswaByNisn.get(nisn) || siswaByName.get(r.nama.trim().toUpperCase()) || '';
       if (!sid) continue;
 
@@ -213,8 +248,7 @@ export async function syncDkvDataToBackend(
       return {
         ok: true,
         data: finalRes.data,
-        message:
-          'Seluruh 72 data PKL DKV (nama instruktur DUDI, pekerjaan/proyek, dan penempatan) berhasil disinkronkan!',
+        message: `Seluruh 72 data PKL DKV berhasil disinkronkan${nisnUpdates.length > 0 ? ` (${nisnUpdates.length} NISN diperbarui sesuai daftar resmi)` : ''}!`,
       };
     }
     return {

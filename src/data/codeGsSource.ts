@@ -1075,14 +1075,18 @@ function handleLockNilai_(session, payload) {
 
 function handleSaveSiswa_(session, payload) {
   if (session.user.peran !== 'admin') return { ok: false, message: 'Akses ditolak.' };
-  var nisn = String(payload.nisn || '').trim();
+  var nisn = String(payload.nisn || '').trim().replace(/^'+/, '');
   if (!/^\\d+$/.test(nisn)) return { ok: false, message: 'NISN hanya boleh berisi angka.' };
   var all = getRows_('SISWA');
-  var dup = all.filter(function (s) { return String(s.nisn) === nisn && s.id !== payload.id; })[0];
+  var dup = all.filter(function (s) {
+    var existing = String(s.nisn || '').trim().replace(/^'+/, '');
+    return existing === nisn && s.id !== payload.id;
+  })[0];
   if (dup) return { ok: false, message: 'NISN ' + nisn + ' sudah terdaftar atas nama ' + dup.nama };
   var id = payload.id || ('SIS-' + Date.now());
+  var safeNisn = nisn.charAt(0) === '0' ? ("'" + nisn) : nisn;
   upsertRow_('SISWA', 'id', id, {
-    id: id, nisn: nisn, nama: payload.nama, kelas: payload.kelas,
+    id: id, nisn: safeNisn, nama: payload.nama, kelas: payload.kelas,
     program_kode: payload.program_kode, tahun_ajaran: payload.tahun_ajaran || getSettingMap_().tahun_ajaran,
     aktif: payload.aktif !== false, jenis_kelamin: payload.jenis_kelamin || ''
   }, session.user.nama);
@@ -1106,19 +1110,22 @@ function handleImportSiswa_(session, payload) {
   if (session.user.peran !== 'admin') return { ok: false, message: 'Akses ditolak.' };
   var rows = payload.rows || [];
   var existingNisn = {};
-  getRows_('SISWA').forEach(function (s) { existingNisn[String(s.nisn)] = true; });
+  getRows_('SISWA').forEach(function (s) {
+    existingNisn[String(s.nisn || '').trim().replace(/^'+/, '')] = true;
+  });
   var added = 0;
   var skipped = [];
   var ta = getSettingMap_().tahun_ajaran;
   rows.forEach(function (r, idx) {
-    var nisn = String(r.nisn || '').trim();
+    var nisn = String(r.nisn || '').trim().replace(/^'+/, '');
     if (!/^\\d+$/.test(nisn) || existingNisn[nisn]) {
       skipped.push(nisn || ('Baris ' + (idx + 1)));
       return;
     }
     existingNisn[nisn] = true;
+    var safeNisn = nisn.charAt(0) === '0' ? ("'" + nisn) : nisn;
     upsertRow_('SISWA', 'id', 'SIS-' + Date.now() + '-' + idx, {
-      id: 'SIS-' + Date.now() + '-' + idx, nisn: nisn, nama: r.nama, kelas: r.kelas,
+      id: 'SIS-' + Date.now() + '-' + idx, nisn: safeNisn, nama: r.nama, kelas: r.kelas,
       program_kode: r.program_kode, tahun_ajaran: ta, aktif: true, jenis_kelamin: r.jenis_kelamin || ''
     }, session.user.nama);
     added++;
@@ -1394,15 +1401,19 @@ function handleSeedDataDKV_(session) {
   dkvRecords.forEach(function (r) {
     var noPad = String(r.no < 10 ? '00' + r.no : (r.no < 100 ? '0' + r.no : r.no));
     var nameKey = String(r.nama || '').trim().toUpperCase();
+    var targetNisn = String(r.nisn || ('0085200' + noPad)).trim();
+    var safeNisn = targetNisn.charAt(0) === '0' ? ("'" + targetNisn) : targetNisn;
     var sid = siswaByKey[nameKey];
     if (!sid) {
       sid = 'SIS-DKV-' + noPad;
       upsertRow_('SISWA', 'id', sid, {
-        id: sid, nisn: '0085200' + noPad, nama: r.nama, kelas: r.kelas,
+        id: sid, nisn: safeNisn, nama: r.nama, kelas: r.kelas,
         program_kode: 'DKV', tahun_ajaran: setting.tahun_ajaran,
         aktif: true, jenis_kelamin: r.jk || '', is_sample: false
       }, session.user.nama);
       siswaByKey[nameKey] = sid;
+    } else if (r.nisn) {
+      upsertRow_('SISWA', 'id', sid, { nisn: safeNisn }, session.user.nama);
     }
     var exPen = penBySiswa[sid];
     var pid = exPen ? exPen.id : ('PEN-DKV-' + noPad);
