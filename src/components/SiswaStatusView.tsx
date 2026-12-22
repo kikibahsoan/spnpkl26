@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react';
 import {
+  AlertTriangle,
   Building2,
   CheckCircle2,
   ClipboardList,
   Clock,
+  FileCheck2,
   RefreshCw,
   UserCheck,
   XCircle,
@@ -84,6 +86,17 @@ export const SiswaStatusView: React.FC<SiswaStatusViewProps> = ({
       terpenuhi: pkRec ? Boolean(pkRec[item.key]) : false,
     }));
     const metCount = checks.filter((c) => c.terpenuhi).length;
+    const missingItems = checks.filter((c) => !c.terpenuhi);
+
+    // Bisa Menerima Raport jika Laporan, Jurnal, dan e-Raport sudah terpenuhi
+    const laporanOk = Boolean(pkRec?.laporan_lengkap);
+    const jurnalOk = Boolean(pkRec?.jurnal_lengkap);
+    const eraportOk = Boolean(pkRec?.nilai_eraport_masuk);
+    const bisaTerimaRaport = laporanOk && jurnalOk && eraportOk;
+    const kurangRaport: string[] = [];
+    if (!laporanOk) kurangRaport.push('Laporan');
+    if (!jurnalOk) kurangRaport.push('Jurnal');
+    if (!eraportOk) kurangRaport.push('e-Raport');
 
     const statusPK: 'LULUS' | 'BELUM_LENGKAP' | 'BELUM_DIPERIKSA' = pkRec
       ? pkRec.status
@@ -98,9 +111,12 @@ export const SiswaStatusView: React.FC<SiswaStatusViewProps> = ({
       instrukturNama: dudika?.instruktur_nama || rawFallback?.pembimbing_dudi || '',
       proyek: pen?.proyek || rawFallback?.proyek || '',
       nilaiLengkap,
+      bisaTerimaRaport,
+      kurangRaport,
       pkRec,
       checks,
       metCount,
+      missingItems,
       statusPK,
     };
   }, [data, session.user.nama, session.user.username, siswaId]);
@@ -113,7 +129,7 @@ export const SiswaStatusView: React.FC<SiswaStatusViewProps> = ({
           <span className="text-xs font-semibold text-[#0F4C81]">
             Portal Peserta Didik · Desain Komunikasi Visual (DKV)
           </span>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-0.5">
             Status Penilaian Pendaftaran Kembali
           </h1>
         </div>
@@ -128,8 +144,52 @@ export const SiswaStatusView: React.FC<SiswaStatusViewProps> = ({
         </button>
       </div>
 
+      {/* Status Pengambilan Raport (Laporan + Jurnal + e-Raport) */}
+      <section
+        className={`rounded-xl border p-4 sm:p-5 flex items-start gap-3.5 ${
+          info.bisaTerimaRaport
+            ? 'bg-emerald-50 border-emerald-300'
+            : 'bg-slate-50 border-slate-200'
+        }`}
+      >
+        <div
+          className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+            info.bisaTerimaRaport
+              ? 'bg-emerald-600 text-white'
+              : 'bg-slate-200 text-slate-600'
+          }`}
+        >
+          <FileCheck2 className="w-5 h-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Status Penerimaan Raport PKL
+          </div>
+          {info.bisaTerimaRaport ? (
+            <>
+              <div className="text-lg font-bold text-emerald-900 mt-0.5">
+                Bisa Menerima Raport
+              </div>
+              <p className="text-xs text-emerald-800 mt-1">
+                Persyaratan <strong>Laporan</strong>, <strong>Jurnal</strong>, dan{' '}
+                <strong>Nilai e-Raport</strong> sudah terpenuhi.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="text-base font-bold text-slate-900 mt-0.5">
+                Belum Bisa Menerima Raport
+              </div>
+              <p className="text-xs text-slate-600 mt-1">
+                Masih menunggu pemenuhan: <strong>{info.kurangRaport.join(', ')}</strong>.
+              </p>
+            </>
+          )}
+        </div>
+      </section>
+
       {/* Identitas Siswa + Guru Pembimbing + DUDI */}
-      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+      <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
           <div>
             <h2 className="text-lg font-bold text-slate-900">{info.nama}</h2>
@@ -214,8 +274,37 @@ export const SiswaStatusView: React.FC<SiswaStatusViewProps> = ({
         </div>
       </section>
 
+      {/* Catatan Pengingat Otomatis jika ada syarat dari 6 Hal Wajib yang belum terpenuhi */}
+      {info.missingItems.length > 0 && (
+        <section className="bg-amber-50 border border-amber-300 rounded-xl p-4 sm:p-5 space-y-2.5">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-amber-950">
+                Catatan Pengingat ({info.missingItems.length} Syarat Belum Terpenuhi)
+              </h3>
+              <p className="text-xs text-amber-900 mt-0.5 leading-relaxed">
+                {info.statusPK === 'BELUM_DIPERIKSA'
+                  ? 'Data pemeriksaan belum diinput Ketua Jurusan. Pastikan 6 hal wajib Pendaftaran Kembali Kelas XII DKV berikut sudah dipenuhi saat verifikasi:'
+                  : 'Mohon segera melengkapi hal wajib Pendaftaran Kembali Kelas XII DKV berikut:'}
+              </p>
+            </div>
+          </div>
+          <ul className="space-y-1.5 pl-7 text-xs text-amber-950">
+            {info.missingItems.map((item) => (
+              <li key={item.key} className="leading-relaxed">
+                <span className="font-bold">
+                  {item.no}. {item.title}:
+                </span>{' '}
+                <span>{item.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Checklist 6 Hal Wajib Dipenuhi */}
-      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+      <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ClipboardList className="w-4 h-4 text-[#0F4C81]" />
@@ -223,7 +312,7 @@ export const SiswaStatusView: React.FC<SiswaStatusViewProps> = ({
               Rincian 6 Syarat Wajib Pendaftaran Kembali
             </h3>
           </div>
-          <span className="text-xs font-bold text-slate-700 tabular-nums">
+          <span className="text-xs font-bold text-slate-700 tabular-nums shrink-0">
             {info.metCount}/6 Terpenuhi
           </span>
         </div>
@@ -286,3 +375,4 @@ export const SiswaStatusView: React.FC<SiswaStatusViewProps> = ({
     </div>
   );
 };
+

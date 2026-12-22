@@ -49,6 +49,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   // Siswa NISN login state
   const [nisn, setNisn] = useState('');
   const [siswaPass, setSiswaPass] = useState('');
+  const [showSiswaPass, setShowSiswaPass] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -137,99 +138,104 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
-      {/* Top institutional bar (tanpa tombol koneksi - khusus Admin) */}
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <LogoProvinsi url={setting?.logo_provinsi_url} size={40} />
-            <LogoSekolah url={setting?.logo_sekolah_url} size={42} />
-            <span className="font-bold text-slate-900 text-base tracking-tight truncate">
-              {setting?.nama_sekolah || 'SMK NEGERI 2 GORONTALO'}
-            </span>
+      {/* Top institutional bar (responsif untuk HP & desktop) */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
+        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-2.5 sm:h-16 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <LogoProvinsi url={setting?.logo_provinsi_url} size={32} />
+            <LogoSekolah url={setting?.logo_sekolah_url} size={34} />
+            <div className="min-w-0">
+              <div className="font-bold text-slate-900 text-xs sm:text-base tracking-tight truncate">
+                {setting?.nama_sekolah || 'SMK NEGERI 2 GORONTALO'}
+              </div>
+              <div className="sm:hidden text-[10px] font-mono text-slate-500 truncate">
+                PKL DKV · T.P {setting?.tahun_ajaran || '2026/2027'}
+              </div>
+            </div>
           </div>
-          <span className="text-xs font-mono text-slate-500 whitespace-nowrap shrink-0">
+          <span className="hidden sm:inline text-xs font-mono text-slate-500 whitespace-nowrap shrink-0">
             T.P {setting?.tahun_ajaran || '2026/2027'} · {setting?.semester || 'Ganjil'}
           </span>
         </div>
       </header>
 
       {/* Main Split Content */}
-      <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-8 md:py-12">
-        <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          {/* Left Institutional Info Panel */}
-          <section className="lg:col-span-5 bg-[#0F4C81] text-white rounded-xl p-7 sm:p-8 flex flex-col justify-between">
+      <main className="flex-1 flex items-start lg:items-center justify-center px-3 sm:px-6 py-4 sm:py-8 md:py-12">
+        <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 items-stretch">
+          {/* Institutional Info Panel (tampil di bawah form saat di HP agar form langsung terlihat) */}
+          <section className="order-2 lg:order-1 lg:col-span-5 bg-[#0F4C81] text-white rounded-xl p-5 sm:p-8 flex flex-col justify-between">
             <div>
-              <div className="flex items-center gap-4 mb-6">
-                <LogoProvinsi url={setting?.logo_provinsi_url} size={64} />
-                <LogoSekolah url={setting?.logo_sekolah_url} size={68} />
+              <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
+                <LogoProvinsi url={setting?.logo_provinsi_url} size={48} />
+                <LogoSekolah url={setting?.logo_sekolah_url} size={52} />
               </div>
 
-              <p className="text-sky-200 text-xs font-medium tracking-wide">
+              <p className="text-sky-200 text-[11px] sm:text-xs font-medium tracking-wide">
                 {setting?.pemerintah || 'PEMERINTAH PROVINSI GORONTALO'} ·{' '}
                 {setting?.dinas || 'DINAS PENDIDIKAN DAN KEBUDAYAAN'}
               </p>
 
-              <h1 className="mt-3 text-2xl sm:text-3xl font-bold leading-tight text-balance">
+              <h1 className="mt-2 sm:mt-3 text-xl sm:text-3xl font-bold leading-tight text-balance">
                 Sistem Pengelolaan Praktik Kerja Lapangan (PKL)
               </h1>
 
-              <p className="mt-3 text-sm text-sky-100 leading-relaxed">
+              <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm text-sky-100 leading-relaxed">
                 Pengelolaan data peserta didik, penempatan DUDIKA, input nilai DUDIKA (A), Observasi
                 (B), Presentasi (C), rekap otomatis 60/20/20, serta cetak 4 dokumen resmi sekolah.
               </p>
 
-              <div className="mt-6 pt-6 border-t border-white/15 space-y-2.5 text-xs text-sky-100">
+              <div className="mt-5 sm:mt-6 pt-4 sm:pt-6 border-t border-white/15 space-y-2 text-xs text-sky-100">
                 <div className="flex justify-between gap-2">
                   <span className="text-sky-200">Tahun Pelajaran</span>
-                  <span className="font-semibold text-white tabular-nums">
+                  <span className="font-semibold text-white tabular-nums text-right">
                     {setting?.tahun_ajaran || '2026/2027'} ({setting?.semester || 'Ganjil'})
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-sky-200">Program Keahlian</span>
-                  <span className="font-semibold text-white">
+                  <span className="font-semibold text-white text-right">
                     Desain Komunikasi Visual (DKV)
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-sky-200">Sinkronisasi Data</span>
-                  <span className="font-semibold text-white">Online Otomatis (Multi-Perangkat)</span>
+                  <span className="font-semibold text-white text-right">Online Otomatis</span>
                 </div>
               </div>
             </div>
 
-            <div className="mt-8 pt-5 border-t border-white/15 text-xs text-sky-200 leading-relaxed">
+            <div className="mt-5 sm:mt-8 pt-4 sm:pt-5 border-t border-white/15 text-[11px] sm:text-xs text-sky-200 leading-relaxed">
               {setting?.alamat || 'Jl. Drs. Achmad Nadjamudin, Kel. Limba U2, Kec. Kota Selatan'} ·{' '}
               {setting?.kota || 'KOTA GORONTALO'}
             </div>
           </section>
 
-          {/* Right Login Card */}
-          <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 sm:p-8 flex flex-col justify-center">
-            <div className="mb-6">
-              <h2 className="text-xl font-bold text-slate-900">Masuk ke Aplikasi PKL</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Pilih tab peran sesuai akun Anda. Guru pembimbing masuk menggunakan Nama Guru dan
-                Password.
+          {/* Login Card (langsung tampil di atas saat dibuka dari HP) */}
+          <section className="order-1 lg:order-2 lg:col-span-7 bg-white border border-slate-200 rounded-xl p-4 sm:p-8 flex flex-col justify-center">
+            <div className="mb-4 sm:mb-6">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900">Masuk ke Aplikasi PKL</h2>
+              <p className="mt-1 text-xs sm:text-sm text-slate-600">
+                Pilih tab peran sesuai akun Anda untuk melanjutkan.
               </p>
             </div>
 
-            {/* Role Tabs */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg mb-6">
+            {/* Role Tabs — 3 kolom simetris, anti terpotong di layar HP */}
+            <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg mb-5 sm:mb-6">
               <button
                 type="button"
                 onClick={() => {
                   setActiveTab('guru');
                   setErrorMsg('');
                 }}
-                className={`flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1.5 sm:px-3 py-2 sm:py-2.5 min-h-[48px] sm:min-h-0 text-[11px] sm:text-sm font-semibold sm:font-medium rounded-md transition-colors text-center leading-tight ${
                   activeTab === 'guru'
-                    ? 'bg-white text-slate-900 shadow-sm'
+                    ? 'bg-white text-[#0F4C81] sm:text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <UserCheck className="w-4 h-4 shrink-0" />
-                <span>Guru Pembimbing</span>
+                <span className="sm:hidden">Guru</span>
+                <span className="hidden sm:inline">Guru Pembimbing</span>
               </button>
               <button
                 type="button"
@@ -237,14 +243,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   setActiveTab('lainnya');
                   setErrorMsg('');
                 }}
-                className={`flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1.5 sm:px-3 py-2 sm:py-2.5 min-h-[48px] sm:min-h-0 text-[11px] sm:text-sm font-semibold sm:font-medium rounded-md transition-colors text-center leading-tight ${
                   activeTab === 'lainnya'
-                    ? 'bg-white text-slate-900 shadow-sm'
+                    ? 'bg-white text-[#0F4C81] sm:text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <KeyRound className="w-4 h-4 shrink-0" />
-                <span>Admin / Kaprog{setting?.instruktur_login_aktif ? ' / DUDIKA' : ''}</span>
+                <span className="sm:hidden">Admin</span>
+                <span className="hidden sm:inline">
+                  Admin / Kaprog{setting?.instruktur_login_aktif ? ' / DUDIKA' : ''}
+                </span>
               </button>
               <button
                 type="button"
@@ -252,24 +261,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   setActiveTab('siswa');
                   setErrorMsg('');
                 }}
-                className={`flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-1.5 sm:px-3 py-2 sm:py-2.5 min-h-[48px] sm:min-h-0 text-[11px] sm:text-sm font-semibold sm:font-medium rounded-md transition-colors text-center leading-tight ${
                   activeTab === 'siswa'
-                    ? 'bg-white text-slate-900 shadow-sm'
+                    ? 'bg-white text-[#0F4C81] sm:text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <Users className="w-4 h-4 shrink-0" />
-                <span>Siswa DKV</span>
+                <span className="sm:hidden">Siswa DKV</span>
+                <span className="hidden sm:inline">Siswa DKV</span>
               </button>
             </div>
 
             {publicError && (
-              <div className="mb-4 flex items-center justify-between gap-3 p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+              <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">
                 <span>{publicError}</span>
                 <button
                   type="button"
                   onClick={onRefreshPublic}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 font-semibold bg-white border border-amber-300 rounded-md hover:bg-amber-100 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1 px-3 py-1.5 font-semibold bg-white border border-amber-300 rounded-md hover:bg-amber-100 whitespace-nowrap shrink-0 self-start sm:self-auto"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Muat Ulang</span>
@@ -299,7 +309,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     {loadingPublic && (
                       <span className="inline-flex items-center gap-1 text-xs text-slate-500">
                         <Loader2 className="w-3 h-3 animate-spin" />
-                        <span>Memuat daftar guru...</span>
+                        <span>Memuat...</span>
                       </span>
                     )}
                   </div>
@@ -309,6 +319,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       type="text"
                       value={guruSearch}
                       onFocus={() => setDropdownOpen(true)}
+                      onBlur={() => setTimeout(() => setDropdownOpen(false), 180)}
                       onChange={(e) => {
                         setGuruSearch(e.target.value);
                         setSelectedGuruId('');
@@ -317,10 +328,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       }}
                       placeholder={
                         loadingPublic
-                          ? 'Memuat daftar guru dari server...'
-                          : 'Ketik untuk mencari atau pilih nama guru...'
+                          ? 'Memuat daftar guru...'
+                          : 'Cari atau pilih nama guru...'
                       }
-                      className="w-full pl-10 pr-10 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
+                      className="w-full pl-10 pr-10 py-3 sm:py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
                       autoComplete="off"
                     />
                     {guruSearch && (
@@ -332,7 +343,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           setSelectedGuruNama('');
                           setDropdownOpen(true);
                         }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
                         aria-label="Hapus pilihan guru"
                       >
                         <X className="w-4 h-4" />
@@ -353,20 +364,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           <button
                             key={g.id}
                             type="button"
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => {
                               setSelectedGuruId(g.id);
                               setSelectedGuruNama(g.nama);
                               setGuruSearch(g.nama);
                               setDropdownOpen(false);
                             }}
-                            className={`w-full text-left px-4 py-2.5 text-sm flex items-center justify-between hover:bg-slate-50 transition-colors ${
+                            className={`w-full text-left px-4 py-3 sm:py-2.5 text-sm flex items-center justify-between hover:bg-slate-50 transition-colors ${
                               selectedGuruId === g.id
                                 ? 'bg-sky-50 text-[#0F4C81] font-medium'
                                 : 'text-slate-800'
                             }`}
                           >
-                            <span>{g.nama}</span>
-                            <span className="text-xs text-slate-500 font-mono">
+                            <span className="truncate pr-2">{g.nama}</span>
+                            <span className="text-xs text-slate-500 font-mono shrink-0">
                               {g.program_kode}
                             </span>
                           </button>
@@ -376,7 +388,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   )}
                 </div>
 
-                {/* 2. NIP Guru (inputan untuk Laporan & Raport saja, tidak menentukan login) */}
+                {/* 2. NIP Guru */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label htmlFor="nip-guru" className="block text-sm font-medium text-slate-700">
@@ -389,12 +401,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     inputMode="numeric"
                     value={nip}
                     onChange={(e) => setNip(e.target.value)}
-                    placeholder="Isi NIP untuk dicetak pada Laporan & Raport PKL"
-                    className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
+                    placeholder="Isi NIP untuk cetak Laporan & Raport"
+                    className="w-full px-3.5 py-3 sm:py-2.5 text-base sm:text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
                   />
                   <p className="mt-1 text-xs text-slate-500">
-                    NIP tidak digunakan untuk verifikasi login; hanya disimpan untuk tanda tangan
-                    Laporan dan Raport PKL (dapat juga diubah nanti di menu Profil).
+                    NIP disimpan untuk tanda tangan Laporan dan Raport PKL (dapat diubah di menu Profil).
                   </p>
                 </div>
 
@@ -412,12 +423,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       value={guruPassword}
                       onChange={(e) => setGuruPassword(e.target.value)}
                       placeholder="Masukkan password"
-                      className="w-full pl-3.5 pr-11 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
+                      className="w-full pl-3.5 pr-11 py-3 sm:py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowGuruPass((v) => !v)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-1"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-1.5"
                       aria-label={showGuruPass ? 'Sembunyikan password' : 'Tampilkan password'}
                     >
                       {showGuruPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -428,7 +439,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] disabled:opacity-60 rounded-lg transition-colors"
+                  className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-3 sm:py-2.5 min-h-[46px] text-sm font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] disabled:opacity-60 rounded-lg transition-colors"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Masuk sebagai Guru Pembimbing</span>
@@ -451,10 +462,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   <input
                     id="username-input"
                     type="text"
+                    autoCapitalize="none"
+                    autoCorrect="off"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="Masukkan username"
-                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
+                    className="w-full px-3.5 py-3 sm:py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
                   />
                 </div>
                 <div>
@@ -468,12 +481,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       value={userPassword}
                       onChange={(e) => setUserPassword(e.target.value)}
                       placeholder="Masukkan password"
-                      className="w-full pl-3.5 pr-11 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
+                      className="w-full pl-3.5 pr-11 py-3 sm:py-2.5 text-base sm:text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowUserPass((v) => !v)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-1"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-1.5"
                       aria-label={showUserPass ? 'Sembunyikan password' : 'Tampilkan password'}
                     >
                       {showUserPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -483,7 +496,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] disabled:opacity-60 rounded-lg transition-colors"
+                  className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-3 sm:py-2.5 min-h-[46px] text-sm font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] disabled:opacity-60 rounded-lg transition-colors"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Masuk</span>
@@ -494,7 +507,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             {/* TAB 3: SISWA DKV */}
             {activeTab === 'siswa' && (
               <form onSubmit={handleSiswaLogin} className="space-y-4">
-                <div className="p-3 rounded-lg bg-sky-50 border border-sky-200 text-xs text-sky-900">
+                <div className="p-3 rounded-lg bg-sky-50 border border-sky-200 text-xs text-sky-900 leading-relaxed">
                   Peserta didik DKV masuk menggunakan <strong>NISN masing-masing</strong> sebagai
                   Username dan Password untuk melihat status Penilaian Pendaftaran Kembali, Guru
                   Pembimbing, dan DUDI.
@@ -510,26 +523,37 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     value={nisn}
                     onChange={(e) => setNisn(e.target.value)}
                     placeholder="Masukkan 10 digit NISN"
-                    className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
+                    className="w-full px-3.5 py-3 sm:py-2.5 text-base sm:text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
                   />
                 </div>
                 <div>
                   <label htmlFor="siswa-pass" className="block text-sm font-medium text-slate-700 mb-1.5">
                     Password (NISN Anda)
                   </label>
-                  <input
-                    id="siswa-pass"
-                    type="password"
-                    value={siswaPass}
-                    onChange={(e) => setSiswaPass(e.target.value)}
-                    placeholder="Masukkan NISN Anda"
-                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
-                  />
+                  <div className="relative">
+                    <input
+                      id="siswa-pass"
+                      type={showSiswaPass ? 'text' : 'password'}
+                      inputMode="numeric"
+                      value={siswaPass}
+                      onChange={(e) => setSiswaPass(e.target.value)}
+                      placeholder="Masukkan NISN Anda"
+                      className="w-full pl-3.5 pr-11 py-3 sm:py-2.5 text-base sm:text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/30 focus:border-[#0F4C81]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSiswaPass((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-1.5"
+                      aria-label={showSiswaPass ? 'Sembunyikan NISN' : 'Tampilkan NISN'}
+                    >
+                      {showSiswaPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] disabled:opacity-60 rounded-lg transition-colors"
+                  className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-3 sm:py-2.5 min-h-[46px] text-sm font-semibold text-white bg-[#0F4C81] hover:bg-[#0B3B66] disabled:opacity-60 rounded-lg transition-colors"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Cek Status Pendaftaran Kembali</span>
