@@ -139,6 +139,27 @@ export default function App() {
     loadPublic();
   }, [loadPublic]);
 
+  // Auto-refresh data grafik login dari Spreadsheet saat halaman login terbuka
+  useEffect(() => {
+    if (session) return;
+
+    const tick = () => {
+      if (document.visibilityState === 'visible') {
+        loadPublic();
+      }
+    };
+
+    const intervalId = window.setInterval(tick, 30000);
+    window.addEventListener('focus', tick);
+    document.addEventListener('visibilitychange', tick);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', tick);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [session, loadPublic]);
+
   const loadedTokenRef = useRef<string>('');
 
   useEffect(() => {

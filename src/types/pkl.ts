@@ -236,10 +236,28 @@ export interface AuthSession {
   };
 }
 
+export interface PendaftaranKembaliSummary {
+  totalSiswa: number;
+  terdaftar: number;
+  lulus: number;
+  bisaTerimaRaport: number;
+  belumLengkap: number;
+  belumDiperiksa: number;
+  perSyarat: {
+    laporan_lengkap: number;
+    jurnal_lengkap: number;
+    nilai_eraport_masuk: number;
+    lulus_penampilan: number;
+    lulus_atribut: number;
+    bawa_atk: number;
+  };
+}
+
 export interface PublicMasterData {
   setting: SchoolSetting;
   guruList: Array<{ id: string; nama: string; program_kode: string }>;
   programs: ProgramKeahlian[];
+  pendaftaranSummary?: PendaftaranKembaliSummary;
 }
 
 export interface FullAppData {

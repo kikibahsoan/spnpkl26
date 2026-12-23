@@ -26,6 +26,7 @@ import { callApi } from '../services/api';
 import {
   DKV_GURU_LIST,
   DKV_RAW_RECORDS,
+  getOfficialDkvNisn,
   SYARAT_PENDAFTARAN_KEMBALI_DKV,
   SyaratPendaftaranKembaliItem,
 } from '../data/dkvData';
@@ -171,7 +172,7 @@ export const KajurPendaftaranKembaliView: React.FC<KajurPendaftaranKembaliViewPr
     const baseSiswas: Siswa[] = shouldUseSeedFallback
       ? DKV_RAW_RECORDS.filter((r) => r.keterangan.trim().toUpperCase() !== 'DO').map((r) => {
           const pad = String(r.no).padStart(2, '0');
-          const nisn = `0085200${String(r.no).padStart(3, '0')}`;
+          const nisn = getOfficialDkvNisn(r.nama, r.no);
           const fromServer = serverDkvSiswas.find(
             (s) => s.nisn === nisn || s.nama.trim().toUpperCase() === r.nama.trim().toUpperCase()
           );

@@ -73,6 +73,30 @@ function toBool(v: unknown, defaultVal = true): boolean {
   return String(v).trim().toUpperCase() === 'TRUE';
 }
 
+function toPkBool(v: unknown): boolean {
+  if (v === true || v === 1) return true;
+  if (v === false || v === 0 || v === null || v === undefined) return false;
+  const s = String(v).trim().toUpperCase();
+  return (
+    s === 'TRUE' ||
+    s === 'YA' ||
+    s === 'YES' ||
+    s === '1' ||
+    s === 'V' ||
+    s === '✓' ||
+    s === 'SUDAH' ||
+    s === 'OK' ||
+    s === 'LULUS' ||
+    s === 'LENGKAP'
+  );
+}
+
+function toNonNegInt(v: unknown): number {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.round(n);
+}
+
 function normalizeNisn(v: unknown): string {
   const s = toStr(v).trim().replace(/^'+/, '');
   // Google Sheets menghilangkan nol di depan pada NISN 10 digit seperti 0085241238 -> 85241238
@@ -258,22 +282,45 @@ function normalizeNilaiRow(row: Record<string, unknown>, hasKehadiran: boolean) 
     }));
   }
 
+  if (obj.pendaftaranSummary && typeof obj.pendaftaranSummary === 'object') {
+    const sum = obj.pendaftaranSummary as Record<string, unknown>;
+    const ps = (sum.perSyarat && typeof sum.perSyarat === 'object'
+      ? sum.perSyarat
+      : {}) as Record<string, unknown>;
+    obj.pendaftaranSummary = {
+      totalSiswa: toNonNegInt(sum.totalSiswa),
+      terdaftar: toNonNegInt(sum.terdaftar),
+      lulus: toNonNegInt(sum.lulus),
+      bisaTerimaRaport: toNonNegInt(sum.bisaTerimaRaport),
+      belumLengkap: toNonNegInt(sum.belumLengkap),
+      belumDiperiksa: toNonNegInt(sum.belumDiperiksa),
+      perSyarat: {
+        laporan_lengkap: toNonNegInt(ps.laporan_lengkap),
+        jurnal_lengkap: toNonNegInt(ps.jurnal_lengkap),
+        nilai_eraport_masuk: toNonNegInt(ps.nilai_eraport_masuk),
+        lulus_penampilan: toNonNegInt(ps.lulus_penampilan),
+        lulus_atribut: toNonNegInt(ps.lulus_atribut),
+        bawa_atk: toNonNegInt(ps.bawa_atk),
+      },
+    };
+  }
+
   if (Array.isArray(obj.pendaftaranKembali)) {
     obj.pendaftaranKembali = obj.pendaftaranKembali.map((r: Record<string, unknown>) => {
       const checks = [
-        toBool(r.laporan_lengkap, false),
-        toBool(r.jurnal_lengkap, false),
-        toBool(r.nilai_eraport_masuk, false),
-        toBool(r.lulus_penampilan, false),
-        toBool(r.lulus_atribut, false),
-        toBool(r.bawa_atk, false),
+        toPkBool(r.laporan_lengkap),
+        toPkBool(r.jurnal_lengkap),
+        toPkBool(r.nilai_eraport_masuk),
+        toPkBool(r.lulus_penampilan),
+        toPkBool(r.lulus_atribut),
+        toPkBool(r.bawa_atk),
       ];
       const count = checks.filter(Boolean).length;
       const skor = Math.round((count / 6) * 100);
       const status =
         count === 6 ? 'LULUS' : count > 0 || toStr(r.catatan).trim() ? 'BELUM_LENGKAP' : 'BELUM_DIPERIKSA';
       return {
-        siswa_id: toStr(r.siswa_id),
+        siswa_id: toStr(r.siswa_id).trim(),
         laporan_lengkap: checks[0],
         jurnal_lengkap: checks[1],
         nilai_eraport_masuk: checks[2],

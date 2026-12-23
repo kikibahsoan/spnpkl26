@@ -323,10 +323,32 @@ function getRows_(sheetName) {
   for (var i = 1; i < values.length; i++) {
     var obj = { _row: i + 1 };
     for (var j = 0; j < headers.length; j++) {
-      obj[headers[j]] = values[i][j];
+      var hKey = String(headers[j] || '').trim();
+      if (hKey) obj[hKey] = values[i][j];
     }
     out.push(obj);
   }
+  return out;
+}
+
+function toPkBool_(v) {
+  if (v === true || v === 1) return true;
+  if (v === false || v === 0 || v === null || v === undefined) return false;
+  var s = String(v).trim().toUpperCase();
+  return s === 'TRUE' || s === 'YA' || s === 'YES' || s === '1' || s === 'V' || s === '✓' || s === 'SUDAH' || s === 'OK' || s === 'LULUS' || s === 'LENGKAP';
+}
+
+function normPkNisn_(v) {
+  var s = String(v || '').trim().replace(/^'+/, '');
+  if (/^\\d{8,9}$/.test(s)) return ('00' + s).slice(-10);
+  return s;
+}
+
+function normRowKeys_(row) {
+  var out = {};
+  Object.keys(row || {}).forEach(function (k) {
+    out[String(k || '').trim().toLowerCase()] = row[k];
+  });
   return out;
 }
 
@@ -407,7 +429,97 @@ function handleGetPublicMaster_() {
   var gurus = getRows_('GURU').filter(function (g) { return g.aktif !== false && String(g.aktif).toUpperCase() !== 'FALSE'; })
     .map(function (g) { return { id: g.id, nama: g.nama, program_kode: g.program_kode }; });
   var programs = getRows_('PROGRAM');
-  return { ok: true, data: { setting: setting, guruList: gurus, programs: programs } };
+
+  var pendaftaranSummary = {
+    totalSiswa: 0,
+    terdaftar: 0,
+    lulus: 0,
+    bisaTerimaRaport: 0,
+    belumLengkap: 0,
+    belumDiperiksa: 0,
+    perSyarat: {
+      laporan_lengkap: 0,
+      jurnal_lengkap: 0,
+      nilai_eraport_masuk: 0,
+      lulus_penampilan: 0,
+      lulus_atribut: 0,
+      bawa_atk: 0
+    }
+  };
+
+  try {
+    var dkvSiswas = getRows_('SISWA').filter(function (s) {
+      return String(s.program_kode || '').trim().toUpperCase() === 'DKV' &&
+             s.aktif !== false && String(s.aktif).trim().toUpperCase() !== 'FALSE';
+    });
+    var activeMap = {};
+    var nisnToId = {};
+    dkvSiswas.forEach(function (s) {
+      var sid = String(s.id || '').trim();
+      if (!sid) return;
+      activeMap[sid] = true;
+      var n = normPkNisn_(s.nisn);
+      if (n) nisnToId[n] = sid;
+    });
+    pendaftaranSummary.totalSiswa = dkvSiswas.length;
+
+    // Deduplikasi baris PENDAFTARAN_KEMBALI per siswa_id (baris terbaru yang digunakan)
+    var latestBySiswa = {};
+    var pkRows = getRows_('PENDAFTARAN_KEMBALI');
+    pkRows.forEach(function (rawRow) {
+      var r = normRowKeys_(rawRow);
+      var rawSid = String(r.siswa_id || '').trim();
+      var canonicalId = '';
+      if (rawSid && activeMap[rawSid]) {
+        canonicalId = rawSid;
+      } else if (rawSid && nisnToId[normPkNisn_(rawSid)]) {
+        canonicalId = nisnToId[normPkNisn_(rawSid)];
+      } else if (r.nisn && nisnToId[normPkNisn_(r.nisn)]) {
+        canonicalId = nisnToId[normPkNisn_(r.nisn)];
+      }
+      if (!canonicalId) return;
+      latestBySiswa[canonicalId] = r;
+    });
+
+    Object.keys(latestBySiswa).forEach(function (sid) {
+      var r = latestBySiswa[sid];
+      var c1 = toPkBool_(r.laporan_lengkap);
+      var c2 = toPkBool_(r.jurnal_lengkap);
+      var c3 = toPkBool_(r.nilai_eraport_masuk);
+      var c4 = toPkBool_(r.lulus_penampilan);
+      var c5 = toPkBool_(r.lulus_atribut);
+      var c6 = toPkBool_(r.bawa_atk);
+
+      if (c1) pendaftaranSummary.perSyarat.laporan_lengkap++;
+      if (c2) pendaftaranSummary.perSyarat.jurnal_lengkap++;
+      if (c3) pendaftaranSummary.perSyarat.nilai_eraport_masuk++;
+      if (c4) pendaftaranSummary.perSyarat.lulus_penampilan++;
+      if (c5) pendaftaranSummary.perSyarat.lulus_atribut++;
+      if (c6) pendaftaranSummary.perSyarat.bawa_atk++;
+
+      if (c1 && c2 && c3) pendaftaranSummary.bisaTerimaRaport++;
+
+      var metCount = (c1 ? 1 : 0) + (c2 ? 1 : 0) + (c3 ? 1 : 0) + (c4 ? 1 : 0) + (c5 ? 1 : 0) + (c6 ? 1 : 0);
+      var hasNote = String(r.catatan || '').trim().length > 0;
+      if (metCount === 6) pendaftaranSummary.lulus++;
+      else if (metCount > 0 || hasNote) pendaftaranSummary.belumLengkap++;
+    });
+
+    pendaftaranSummary.terdaftar = pendaftaranSummary.lulus + pendaftaranSummary.belumLengkap;
+    pendaftaranSummary.belumDiperiksa = Math.max(0, pendaftaranSummary.totalSiswa - pendaftaranSummary.terdaftar);
+  } catch (e) {
+    // Abaikan jika sheet PENDAFTARAN_KEMBALI belum dibuat
+  }
+
+  return {
+    ok: true,
+    data: {
+      setting: setting,
+      guruList: gurus,
+      programs: programs,
+      pendaftaranSummary: pendaftaranSummary
+    }
+  };
 }
 
 function handleLoginGuru_(payload) {
@@ -841,12 +953,12 @@ function handleGetPendaftaranKembaliDkv_(session) {
   var tps = getRows_('TP');
   var gurus = getRows_('GURU').map(sanitizeGuru_);
   var siswas = getRows_('SISWA').filter(function (s) {
-    return String(s.program_kode) === 'DKV' && s.aktif !== false && String(s.aktif).toUpperCase() !== 'FALSE';
+    return String(s.program_kode || '').trim().toUpperCase() === 'DKV' && s.aktif !== false && String(s.aktif).trim().toUpperCase() !== 'FALSE';
   });
   var sIds = {};
-  siswas.forEach(function (s) { sIds[s.id] = true; });
+  siswas.forEach(function (s) { sIds[String(s.id || '').trim()] = true; });
   var dudikas = getRows_('DUDIKA');
-  var penempatans = getRows_('PENEMPATAN').filter(function (p) { return Boolean(sIds[p.siswa_id]); });
+  var penempatans = getRows_('PENEMPATAN').filter(function (p) { return Boolean(sIds[String(p.siswa_id || '').trim()]); });
   var pIds = {};
   penempatans.forEach(function (p) { pIds[p.id] = true; });
   var nilaiA = getRows_('NILAI_A').filter(function (n) { return Boolean(pIds[n.penempatan_id]); });
@@ -887,13 +999,12 @@ function handleSavePendaftaranKembali_(session, payload) {
   ensurePendaftaranKembaliSheet_();
   var siswaId = String(payload.siswa_id || '').trim();
   if (!siswaId) return { ok: false, message: 'ID Siswa wajib diisi.' };
-  var toB = function (v) { return v === true || String(v).toUpperCase() === 'TRUE'; };
-  var c1 = toB(payload.laporan_lengkap);
-  var c2 = toB(payload.jurnal_lengkap);
-  var c3 = toB(payload.nilai_eraport_masuk);
-  var c4 = toB(payload.lulus_penampilan);
-  var c5 = toB(payload.lulus_atribut);
-  var c6 = toB(payload.bawa_atk);
+  var c1 = toPkBool_(payload.laporan_lengkap);
+  var c2 = toPkBool_(payload.jurnal_lengkap);
+  var c3 = toPkBool_(payload.nilai_eraport_masuk);
+  var c4 = toPkBool_(payload.lulus_penampilan);
+  var c5 = toPkBool_(payload.lulus_atribut);
+  var c6 = toPkBool_(payload.bawa_atk);
   var count = (c1 ? 1 : 0) + (c2 ? 1 : 0) + (c3 ? 1 : 0) + (c4 ? 1 : 0) + (c5 ? 1 : 0) + (c6 ? 1 : 0);
   var catatan = String(payload.catatan || '').trim();
   var status = count === 6 ? 'LULUS' : ((count > 0 || catatan) ? 'BELUM_LENGKAP' : 'BELUM_DIPERIKSA');

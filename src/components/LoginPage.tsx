@@ -11,9 +11,69 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { AuthSession, PublicMasterData } from '../types/pkl';
-import { callApi } from '../services/api';
+import { AuthSession, PendaftaranKembaliRecord, PendaftaranKembaliSummary, PublicMasterData } from '../types/pkl';
+import { callApi, isGasConnected } from '../services/api';
+import { DKV_RAW_RECORDS } from '../data/dkvData';
 import { LogoProvinsi, LogoSekolah } from './SchoolEmblems';
+
+const LOCAL_PK_KEY = 'smkn2_pkl_kajur_pendaftaran_kembali_v1';
+
+function computeLocalFallbackSummary(): PendaftaranKembaliSummary {
+  const totalSiswa = DKV_RAW_RECORDS.filter(
+    (r) => r.keterangan.trim().toUpperCase() !== 'DO'
+  ).length;
+  let lulus = 0;
+  let belumLengkap = 0;
+  let bisaTerimaRaport = 0;
+  const perSyarat = {
+    laporan_lengkap: 0,
+    jurnal_lengkap: 0,
+    nilai_eraport_masuk: 0,
+    lulus_penampilan: 0,
+    lulus_atribut: 0,
+    bawa_atk: 0,
+  };
+  try {
+    const raw = localStorage.getItem(LOCAL_PK_KEY);
+    if (raw) {
+      const map = JSON.parse(raw) as Record<string, PendaftaranKembaliRecord>;
+      Object.values(map || {}).forEach((r) => {
+        if (!r) return;
+        if (r.laporan_lengkap) perSyarat.laporan_lengkap++;
+        if (r.jurnal_lengkap) perSyarat.jurnal_lengkap++;
+        if (r.nilai_eraport_masuk) perSyarat.nilai_eraport_masuk++;
+        if (r.lulus_penampilan) perSyarat.lulus_penampilan++;
+        if (r.lulus_atribut) perSyarat.lulus_atribut++;
+        if (r.bawa_atk) perSyarat.bawa_atk++;
+        if (r.laporan_lengkap && r.jurnal_lengkap && r.nilai_eraport_masuk) {
+          bisaTerimaRaport++;
+        }
+        const met = [
+          r.laporan_lengkap,
+          r.jurnal_lengkap,
+          r.nilai_eraport_masuk,
+          r.lulus_penampilan,
+          r.lulus_atribut,
+          r.bawa_atk,
+        ].filter(Boolean).length;
+        if (met === 6) lulus++;
+        else if (met > 0 || (r.catatan && r.catatan.trim())) belumLengkap++;
+      });
+    }
+  } catch {
+    // ignore storage parse error
+  }
+  const terdaftar = lulus + belumLengkap;
+  return {
+    totalSiswa,
+    terdaftar,
+    lulus,
+    bisaTerimaRaport,
+    belumLengkap,
+    belumDiperiksa: Math.max(0, totalSiswa - terdaftar),
+    perSyarat,
+  };
+}
 
 interface LoginPageProps {
   publicData: PublicMasterData | null;
@@ -56,6 +116,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   const setting = publicData?.setting;
   const guruList = publicData?.guruList || [];
+
+  const hasServerSummary = Boolean(publicData?.pendaftaranSummary);
+  const usingGas = isGasConnected();
+  const needsCodeGsUpdate = usingGas && Boolean(publicData) && !hasServerSummary && !loadingPublic;
+
+  const pkSummary = useMemo<PendaftaranKembaliSummary>(() => {
+    if (publicData?.pendaftaranSummary) {
+      return publicData.pendaftaranSummary;
+    }
+    return computeLocalFallbackSummary();
+  }, [publicData?.pendaftaranSummary]);
 
   const filteredGurus = useMemo(() => {
     const q = guruSearch.trim().toLowerCase();
@@ -179,10 +250,147 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 Sistem Pengelolaan Praktik Kerja Lapangan (PKL)
               </h1>
 
-              <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm text-sky-100 leading-relaxed">
-                Pengelolaan data peserta didik, penempatan DUDIKA, input nilai DUDIKA (A), Observasi
-                (B), Presentasi (C), rekap otomatis 60/20/20, serta cetak 4 dokumen resmi sekolah.
-              </p>
+              {/* Grafik Total Pendaftar Kembali Kelas XII DKV */}
+              <div className="mt-4 sm:mt-5 bg-white/10 border border-white/15 rounded-xl p-3.5 sm:p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] uppercase tracking-wide font-semibold text-sky-200">
+                        Grafik Total Pendaftar Kembali
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onRefreshPublic}
+                        disabled={loadingPublic}
+                        title="Muat ulang data dari Spreadsheet"
+                        aria-label="Muat ulang data grafik dari Spreadsheet"
+                        className="p-0.5 rounded text-sky-200 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${loadingPublic ? 'animate-spin' : ''}`} />
+                      </button>
+                    </div>
+                    <div className="text-xs font-medium text-white/90">
+                      Kelas XII DKV
+                      {hasServerSummary && usingGas && (
+                        <span className="ml-1.5 text-[10px] text-emerald-200 font-normal">
+                          · Data Spreadsheet
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-xl font-bold leading-none text-white tabular-nums">
+                      {pkSummary.terdaftar}
+                      <span className="text-xs font-medium text-sky-200">
+                        {' '}
+                        / {pkSummary.totalSiswa}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-sky-200 mt-0.5 tabular-nums">
+                      {pkSummary.totalSiswa > 0
+                        ? Math.round((pkSummary.terdaftar / pkSummary.totalSiswa) * 100)
+                        : 0}
+                      % terdata
+                    </div>
+                  </div>
+                </div>
+
+                {needsCodeGsUpdate && (
+                  <div className="px-2.5 py-1.5 rounded-lg bg-amber-400/20 border border-amber-300/40 text-[10px] text-amber-100 leading-snug">
+                    Data 6 syarat belum dikirim server Spreadsheet. Admin perlu deploy ulang{' '}
+                    <strong>Code.gs terbaru</strong> dari menu Pengaturan.
+                  </div>
+                )}
+
+                {/* Stacked status bar */}
+                <div className="w-full h-3 bg-white/15 rounded-full overflow-hidden flex">
+                  <div
+                    className="h-full bg-emerald-400 transition-all duration-500"
+                    style={{
+                      width: `${pkSummary.totalSiswa > 0 ? (pkSummary.lulus / pkSummary.totalSiswa) * 100 : 0}%`,
+                    }}
+                    title={`Lengkap 6/6: ${pkSummary.lulus} siswa`}
+                  />
+                  <div
+                    className="h-full bg-amber-400 transition-all duration-500"
+                    style={{
+                      width: `${pkSummary.totalSiswa > 0 ? (pkSummary.belumLengkap / pkSummary.totalSiswa) * 100 : 0}%`,
+                    }}
+                    title={`Belum Lengkap: ${pkSummary.belumLengkap} siswa`}
+                  />
+                </div>
+
+                {/* Legend counts */}
+                <div className="grid grid-cols-3 gap-2 text-[11px]">
+                  <div className="bg-white/10 rounded-lg px-2 py-1.5">
+                    <div className="flex items-center gap-1 text-emerald-200">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                      <span className="truncate">Lengkap</span>
+                    </div>
+                    <div className="text-sm font-bold text-white tabular-nums mt-0.5">
+                      {pkSummary.lulus}
+                    </div>
+                  </div>
+                  <div className="bg-white/10 rounded-lg px-2 py-1.5">
+                    <div className="flex items-center gap-1 text-amber-200">
+                      <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+                      <span className="truncate">Kurang</span>
+                    </div>
+                    <div className="text-sm font-bold text-white tabular-nums mt-0.5">
+                      {pkSummary.belumLengkap}
+                    </div>
+                  </div>
+                  <div className="bg-white/10 rounded-lg px-2 py-1.5">
+                    <div className="flex items-center gap-1 text-sky-200">
+                      <span className="w-2 h-2 rounded-full bg-white/40 shrink-0" />
+                      <span className="truncate">Belum Cek</span>
+                    </div>
+                    <div className="text-sm font-bold text-white tabular-nums mt-0.5">
+                      {pkSummary.belumDiperiksa}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Mini bar chart per 6 syarat wajib */}
+                <div className="pt-2 border-t border-white/15 space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px] text-sky-200">
+                    <span>Capaian 6 Syarat Wajib</span>
+                    <span className="text-emerald-200 font-semibold tabular-nums">
+                      Terima Raport: {pkSummary.bisaTerimaRaport}
+                    </span>
+                  </div>
+                  {(
+                    [
+                      ['Laporan', pkSummary.perSyarat.laporan_lengkap],
+                      ['Jurnal', pkSummary.perSyarat.jurnal_lengkap],
+                      ['e-Raport', pkSummary.perSyarat.nilai_eraport_masuk],
+                      ['Penampilan', pkSummary.perSyarat.lulus_penampilan],
+                      ['Atribut', pkSummary.perSyarat.lulus_atribut],
+                      ['Alat Tulis', pkSummary.perSyarat.bawa_atk],
+                    ] as Array<[string, number]>
+                  ).map(([label, val]) => {
+                    const pct =
+                      pkSummary.totalSiswa > 0 ? Math.round((val / pkSummary.totalSiswa) * 100) : 0;
+                    return (
+                      <div key={label} className="grid grid-cols-[68px_1fr_48px] items-center gap-2 text-[10px]">
+                        <span className="text-sky-100 truncate">{label}</span>
+                        <div className="h-1.5 bg-white/15 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-sky-300 rounded-full transition-all duration-500"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span
+                          className="text-right font-mono text-white tabular-nums"
+                          title={`${label}: ${val} dari ${pkSummary.totalSiswa} siswa (${pct}%)`}
+                        >
+                          {val}/{pkSummary.totalSiswa}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
 
               <div className="mt-5 sm:mt-6 pt-4 sm:pt-6 border-t border-white/15 space-y-2 text-xs text-sky-100">
                 <div className="flex justify-between gap-2">

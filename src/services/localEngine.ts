@@ -877,12 +877,82 @@ export async function executeLocalAction(action: string, payload: any = {}, toke
   const db = await loadDB();
 
   if (action === 'getPublicMaster') {
+    const dkvSiswas = db.siswas.filter(
+      (s) => String(s.program_kode || '').trim().toUpperCase() === 'DKV' && s.aktif
+    );
+    const totalSiswa = dkvSiswas.length;
+    const activeIds = new Set(dkvSiswas.map((s) => String(s.id || '').trim()).filter(Boolean));
+    const nisnToId = new Map<string, string>();
+    dkvSiswas.forEach((s) => {
+      const sid = String(s.id || '').trim();
+      const normN = String(s.nisn || '').trim().replace(/^'+/, '').replace(/^0+/, '');
+      if (sid && normN) nisnToId.set(normN, sid);
+    });
+
+    const latestBySiswa = new Map<string, PendaftaranKembaliRecord>();
+    (db.pendaftaranKembali || []).forEach((r) => {
+      const rawSid = String(r.siswa_id || '').trim();
+      const normSid = rawSid.replace(/^'+/, '').replace(/^0+/, '');
+      const canonicalId = activeIds.has(rawSid) ? rawSid : nisnToId.get(normSid) || '';
+      if (!canonicalId) return;
+      latestBySiswa.set(canonicalId, r);
+    });
+
+    let lulus = 0;
+    let belumLengkap = 0;
+    let bisaTerimaRaport = 0;
+    const perSyarat = {
+      laporan_lengkap: 0,
+      jurnal_lengkap: 0,
+      nilai_eraport_masuk: 0,
+      lulus_penampilan: 0,
+      lulus_atribut: 0,
+      bawa_atk: 0,
+    };
+
+    latestBySiswa.forEach((r) => {
+      if (r.laporan_lengkap) perSyarat.laporan_lengkap++;
+      if (r.jurnal_lengkap) perSyarat.jurnal_lengkap++;
+      if (r.nilai_eraport_masuk) perSyarat.nilai_eraport_masuk++;
+      if (r.lulus_penampilan) perSyarat.lulus_penampilan++;
+      if (r.lulus_atribut) perSyarat.lulus_atribut++;
+      if (r.bawa_atk) perSyarat.bawa_atk++;
+
+      if (r.laporan_lengkap && r.jurnal_lengkap && r.nilai_eraport_masuk) {
+        bisaTerimaRaport++;
+      }
+
+      const metCount = [
+        r.laporan_lengkap,
+        r.jurnal_lengkap,
+        r.nilai_eraport_masuk,
+        r.lulus_penampilan,
+        r.lulus_atribut,
+        r.bawa_atk,
+      ].filter(Boolean).length;
+
+      if (metCount === 6) lulus++;
+      else if (metCount > 0 || (r.catatan && r.catatan.trim())) belumLengkap++;
+    });
+
+    const terdaftar = lulus + belumLengkap;
+    const belumDiperiksa = Math.max(0, totalSiswa - terdaftar);
+
     const data: PublicMasterData = {
       setting: { ...db.setting },
       guruList: db.gurus
         .filter((g) => g.aktif !== false)
         .map((g) => ({ id: g.id, nama: g.nama, program_kode: g.program_kode })),
       programs: db.programs.filter((p) => p.aktif),
+      pendaftaranSummary: {
+        totalSiswa,
+        terdaftar,
+        lulus,
+        bisaTerimaRaport,
+        belumLengkap,
+        belumDiperiksa,
+        perSyarat,
+      },
     };
     return { ok: true, data };
   }
