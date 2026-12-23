@@ -318,6 +318,7 @@ export interface PendaftaranKembaliData extends FullAppData {
 
 export type NavSection =
   | 'dashboard'
+  | 'hasil_tka'
   | 'master'
   | 'penempatan'
   | 'nilai'

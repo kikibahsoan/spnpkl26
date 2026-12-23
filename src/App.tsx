@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Award,
   BookOpenCheck,
   ClipboardCheck,
   ClipboardList,
@@ -37,6 +38,7 @@ import { CetakRaportView } from './components/CetakRaportView';
 import { GuruERaportView } from './components/GuruERaportView';
 import { KajurPendaftaranKembaliView } from './components/KajurPendaftaranKembaliView';
 import { SiswaStatusView } from './components/SiswaStatusView';
+import { SiswaHasilTkaView } from './components/SiswaHasilTkaView';
 import { ProfilView } from './components/ProfilView';
 import { PengaturanView } from './components/PengaturanView';
 import { LogoSekolah } from './components/SchoolEmblems';
@@ -257,6 +259,12 @@ export default function App() {
           shortLabel: 'Status',
           icon: ClipboardList,
         },
+        {
+          id: 'hasil_tka' as NavSection,
+          label: 'Hasil TKA',
+          shortLabel: 'Hasil TKA',
+          icon: Award,
+        },
       ];
     }
 
@@ -452,12 +460,16 @@ export default function App() {
           ) : appData ? (
             <>
               {role === 'siswa' ? (
-                <SiswaStatusView
-                  data={appData}
-                  session={session}
-                  loading={loadingData}
-                  onRefresh={() => loadFullData(session, false)}
-                />
+                activeNav === 'hasil_tka' ? (
+                  <SiswaHasilTkaView session={session} data={appData} />
+                ) : (
+                  <SiswaStatusView
+                    data={appData}
+                    session={session}
+                    loading={loadingData}
+                    onRefresh={() => loadFullData(session, false)}
+                  />
+                )
               ) : (
                 <>
                   {activeNav === 'dashboard' && (
